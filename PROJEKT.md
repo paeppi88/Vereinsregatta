@@ -153,6 +153,10 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
   Sicherung (Tabelle "Member", Übersicht "x Mitglieder", Fingerabdruck). **Noch nicht auf dem
   Handy getestet** (Migration 12->13, Mitglieder-Bildschirm, Melde-Dialog, Sicherung einlesen).
 
+## Repository und Lizenz
+- Öffentlich auf GitHub: `paeppi88/vereinsregatta`, Lizenz GPL-3.0 (LICENSE), Copyright paeppi88.
+  Keine Vereinsdaten ins Repository (Namen, Adressen, Ergebnisse liegen nur in App/Sicherungen).
+
 ## Bau und Signatur (ab v0.17)
 - GitHub Actions (.github/workflows/build.yml): bei jedem Push auf main Tests
   (`gradle testDebugUnitTest`) und signierte Release-APK als Artifact
