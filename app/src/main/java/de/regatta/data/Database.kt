@@ -140,6 +140,37 @@ data class Member(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+/** Punkt der Vereinsvorlage für die Steuerleutebesprechung (☰ > Besprechung). */
+@Entity
+data class BriefingTemplateItem(
+    @PrimaryKey val id: String,
+    val position: Int,
+    val title: String,
+    val hint: String = "",
+    val withValue: Boolean = false,
+    val deleted: Boolean = false,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+/**
+ * Punkt der Besprechung einer Regatta: Kopie der Vorlage beim ersten Öffnen, danach
+ * unabhängig (Änderungen an der Vorlage ändern keine Regatta). checkedAt = Zeitpunkt des Abhakens.
+ */
+@Entity(indices = [Index("regattaId")])
+data class BriefingItem(
+    @PrimaryKey val id: String,
+    val regattaId: String,
+    val position: Int,
+    val title: String,
+    val hint: String = "",
+    val withValue: Boolean = false,
+    val checked: Boolean = false,
+    val value: String = "",
+    val checkedAt: Long? = null,
+    val deleted: Boolean = false,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 @Dao
 interface RegattaDao {
     @Query("SELECT * FROM Regatta WHERE deleted = 0 ORDER BY date DESC, name")
@@ -272,6 +303,37 @@ interface RegattaDao {
     @Query("UPDATE Member SET deleted = 1, updatedAt = :t WHERE id = :id")
     suspend fun deleteMember(id: String, t: Long)
 
+    // ---------- Besprechung ----------
+
+    @Query("SELECT * FROM BriefingTemplateItem WHERE deleted = 0 ORDER BY position, title")
+    fun briefingTemplate(): Flow<List<BriefingTemplateItem>>
+
+    @Query("SELECT * FROM BriefingTemplateItem WHERE deleted = 0 ORDER BY position, title")
+    suspend fun briefingTemplateNow(): List<BriefingTemplateItem>
+
+    /** Alle Zeilen, auch gelöschte: 0 = Vorlage wurde noch nie angelegt. */
+    @Query("SELECT COUNT(*) FROM BriefingTemplateItem")
+    suspend fun briefingTemplateRowCount(): Int
+
+    @androidx.room.Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBriefingTemplateItems(list: List<BriefingTemplateItem>)
+
+    @Query("SELECT * FROM BriefingItem WHERE regattaId = :regattaId AND deleted = 0 ORDER BY position, title")
+    fun briefing(regattaId: String): Flow<List<BriefingItem>>
+
+    /** Alle Zeilen der Regatta, auch gelöschte: 0 = Besprechung wurde noch nie geöffnet. */
+    @Query("SELECT COUNT(*) FROM BriefingItem WHERE regattaId = :regattaId")
+    suspend fun briefingRowCount(regattaId: String): Int
+
+    @Query("SELECT COUNT(*) FROM BriefingItem WHERE regattaId = :regattaId")
+    fun briefingRowCountFlow(regattaId: String): Flow<Int>
+
+    @Query("SELECT * FROM BriefingItem WHERE regattaId = :regattaId AND deleted = 0 ORDER BY position, title")
+    suspend fun briefingNow(regattaId: String): List<BriefingItem>
+
+    @androidx.room.Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBriefingItems(list: List<BriefingItem>)
+
     // ---------- Sicherung: alle Zeilen, auch gelöschte ----------
 
     @Query("SELECT * FROM Regatta") suspend fun dumpRegattas(): List<Regatta>
@@ -282,6 +344,8 @@ interface RegattaDao {
     @Query("SELECT * FROM ChampionshipSettings") suspend fun dumpChampionshipSettings(): List<ChampionshipSettings>
     @Query("SELECT * FROM BoatClass") suspend fun dumpBoatClasses(): List<BoatClass>
     @Query("SELECT * FROM Member") suspend fun dumpMembers(): List<Member>
+    @Query("SELECT * FROM BriefingTemplateItem") suspend fun dumpBriefingTemplate(): List<BriefingTemplateItem>
+    @Query("SELECT * FROM BriefingItem") suspend fun dumpBriefingItems(): List<BriefingItem>
 
     @Query("DELETE FROM Regatta") suspend fun clearRegattas()
     @Query("DELETE FROM Boat") suspend fun clearBoats()
@@ -291,6 +355,8 @@ interface RegattaDao {
     @Query("DELETE FROM ChampionshipSettings") suspend fun clearChampionshipSettings()
     @Query("DELETE FROM BoatClass") suspend fun clearBoatClasses()
     @Query("DELETE FROM Member") suspend fun clearMembers()
+    @Query("DELETE FROM BriefingTemplateItem") suspend fun clearBriefingTemplate()
+    @Query("DELETE FROM BriefingItem") suspend fun clearBriefingItems()
 
     @androidx.room.Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRegattas(l: List<Regatta>)
     @androidx.room.Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertBoats(l: List<Boat>)
@@ -419,10 +485,28 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
     }
 }
 
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `BriefingTemplateItem` (`id` TEXT NOT NULL, `position` INTEGER NOT NULL, " +
+                "`title` TEXT NOT NULL, `hint` TEXT NOT NULL, `withValue` INTEGER NOT NULL, " +
+                "`deleted` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `BriefingItem` (`id` TEXT NOT NULL, `regattaId` TEXT NOT NULL, " +
+                "`position` INTEGER NOT NULL, `title` TEXT NOT NULL, `hint` TEXT NOT NULL, " +
+                "`withValue` INTEGER NOT NULL, `checked` INTEGER NOT NULL, `value` TEXT NOT NULL, " +
+                "`checkedAt` INTEGER, `deleted` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_BriefingItem_regattaId` ON `BriefingItem` (`regattaId`)")
+    }
+}
+
 @Database(
     entities = [
         Regatta::class, Boat::class, Race::class, RaceResult::class, FinishStamp::class,
-        ChampionshipSettings::class, BoatClass::class, Member::class
+        ChampionshipSettings::class, BoatClass::class, Member::class,
+        BriefingTemplateItem::class, BriefingItem::class
     ],
     version = DB_VERSION, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
@@ -434,7 +518,7 @@ abstract class AppDb : RoomDatabase() {
         fun get(context: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, AppDb::class.java, "regatta.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build().also { instance = it }
         }
     }
 }

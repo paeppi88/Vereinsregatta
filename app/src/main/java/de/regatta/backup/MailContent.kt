@@ -17,7 +17,8 @@ class MailRegatta(val regatta: Regatta, val report: Report, val podium: List<Str
  * Regatten eines Tages für die Mail: nicht gelöscht, Datum = [day], mindestens ein
  * abgeschlossener Lauf (sonst gibt es noch nichts zu werten). Nach Name sortiert.
  */
-fun mailRegattas(d: BackupData, day: LocalDate): List<MailRegatta> {
+/** includeBriefing = Steuerleutebesprechung mit ins PDF (Einstellung unter ☰ > Besprechung). */
+fun mailRegattas(d: BackupData, day: LocalDate, includeBriefing: Boolean = false): List<MailRegatta> {
     val iso = day.toString()
     return d.regattas
         .filter { !it.deleted && it.date.trim() == iso }
@@ -32,7 +33,8 @@ fun mailRegattas(d: BackupData, day: LocalDate): List<MailRegatta> {
             val podium = computeStandings(boats, races, results, rule).rows
                 .filter { it.rank <= 3 }
                 .map { "${it.rank}. ${it.boat.helmName} (${it.boat.boatType})" }
-            MailRegatta(reg, regattaReport(reg, boats, races, results), podium)
+            val briefing = if (includeBriefing) d.briefingItems.filter { it.regattaId == reg.id && !it.deleted } else emptyList()
+            MailRegatta(reg, regattaReport(reg, boats, races, results, briefing), podium)
         }
 }
 

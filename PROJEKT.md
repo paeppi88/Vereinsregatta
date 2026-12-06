@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose, Material 3, Room) zur Auswertung der Vereinsregatta
 und der Vereinsmeisterschaft. Offline-first, ein Gerät (Zeitnahme-Handy) schreibt.
-Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
+Aktueller Stand: **v0.18** (versionCode 20), Datenbank-Version **14**.
 
 ## Für einen neuen Chat
 1. Code liegt auf GitHub: `paeppi88/vereinsregatta` (Repository an den Chat anhängen lassen).
@@ -62,7 +62,22 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
   Vorschoter, nie der Steuermann. "Aus Meldungen" übernimmt Steuerleute mit ihrer zuletzt
   gesegelten Klasse, optional Vorschoter ohne Boot. Gäste der Meisterschaft werden weiterhin
   am Saisonende von Hand abgewählt (keine Automatik über die Mitgliederliste).
-- **Startsequenz:** Uhr ab 6:00 (einstellbar 5:10-6:00), Signale bei 5, 4, 1, 0 (immer "1x hupen").
+- **Startsequenz:** Uhr ab 6:00 (Standard), einstellbar 5:00-15:00 (±10 s, ±1 min; 5:00 = Start
+  direkt mit dem 5-Minuten-Signal). Signale bei 5, 4, 1, 0 (immer "1x hupen").
+- **Steuerleutebesprechung** (BriefingScreens.kt, Logik in briefing/Briefing.kt):
+  Vereinsvorlage unter ☰ > Besprechung (Vorlage): Punkte mit Titel, Hinweis für Anfänger und
+  Schalter "Wert eintragen"; verschiebbar (▲▼). Startvorlage beim allerersten Öffnen (11 Punkte:
+  Kurs, Bahnmarken Bb/Stb, Runden, Start-/Ziellinie, Startverfahren, Schwimmwesten, Abmelden beim
+  Aufgeben, Gewitter/Abbruch, Strafen/Proteste, Wertung, Kontakt), danach nie wieder automatisch.
+  Je Regatta: Karte oben in der Meldeliste; beim ersten Öffnen Kopie der Vorlage (spätere
+  Vorlagen-Änderungen ändern keine Regatta). Abhaken (Uhrzeit wird gemerkt), optional Wert,
+  Hinweis aufklappen, eigene Punkte nur für diese Regatta. "Abgeschlossen um" = Zeit des
+  letzten Hakens. Erinnerung nur vor dem ERSTEN Start der Regatta (kein Lauf gestartet oder
+  abgeschlossen): Dialog "x Punkte offen" mit "Trotzdem starten" (Uhr läuft ab diesem Tippen)
+  oder "Zur Besprechung". Einstellungen (in der Vorlage, global, AppPrefs): "Besprechung im
+  Ergebnis-PDF/Excel" (Standard an; Tabelle nach der Gesamtwertung, nur abgehakte Punkte,
+  offene als Hinweis; gilt auch für das PDF in der Mail) und "Erinnerung vor dem Start"
+  (Standard an). Startverfahren wählbar (5-4-1-0, 3-2-1-0, eigenes) ist für v0.19 geplant.
   Demo-Modus (☰ im Lauf): Vorlauf 6x schneller (5 min = 50 s), Hochzählen normal.
 - **Boot antippen im laufenden Lauf:** nur DNF/DNS/DSQ/RET (ohne Zeit werten). Zeiten werden
   ausschließlich über die gelbe Zeitkarte zugeordnet (Zeit antippen -> Boot wählen). DNC gibt es
@@ -148,6 +163,9 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
 - v0.16: Boot-Dialog im Lauf nur noch DNF/DNS/DSQ/RET; Mail mit Ergebnis-PDF des Tages;
   App-Symbol im PDF ohne Vereinslogo; PDF-Format wählbar; Spaltenbreiten nach Inhalt.
   **Noch nicht auf dem Handy getestet.**
+- v0.18: Steuerleutebesprechung (Vorlage, je Regatta, Erinnerung, PDF/Excel), Uhrstart 5:00-15:00.
+  DB 14 (Tabellen BriefingTemplateItem, BriefingItem), beide in der Sicherung. **Noch nicht auf
+  dem Handy getestet.**
 - v0.17: Mitgliederliste (Name + Bootsklasse), Vorschläge beim Melden für Steuermann und
   Vorschoter, Übernahme aus früheren Meldungen. DB 13 (Tabelle Member), Mitglieder in der
   Sicherung (Tabelle "Member", Übersicht "x Mitglieder", Fingerabdruck). **Noch nicht auf dem
@@ -176,9 +194,15 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
 - Lokal in Android Studio weiter Debug-Build möglich (anderer Schlüssel, nicht mischen).
 
 ## Offen / nächste Schritte
-1. v0.16/v0.17 auf dem Handy prüfen (Boot antippen im Lauf, Mail mit PDF, PDF hoch/quer,
+1. v0.18 auf dem Handy prüfen (Besprechung: Vorlage, Regatta, Erinnerung, PDF; Uhrstart 5:00/15:00).
+   v0.16/v0.17 auf dem Handy prüfen (Boot antippen im Lauf, Mail mit PDF, PDF hoch/quer,
    App-Symbol; Mitglieder anlegen/übernehmen, Melden mit Mitglied, Sicherung mit Mitgliedern).
-2. **Urkunden Vereinsmeisterschaft** (nächster Schritt): je Mitglied eine Seite (Gäste keine),
+2. **v0.19 Startverfahren wählbar** (besprochen): Punkt "Startverfahren" der Besprechung wird
+   eine Auswahl, die die Zeitnahme übernimmt: 5-4-1-0 (Standard), 3-2-1-0, eigenes Verfahren
+   (Zeitpunkte frei, je Signal Flagge/hoch-runter/Hupe). Jeder Lauf speichert beim Start sein
+   Verfahren (laufende Uhr bleibt unverändert). Vorlauf vor dem ersten Signal passt sich an.
+   Details vor dem Bauen noch mit dem Nutzer klären.
+3. **Urkunden Vereinsmeisterschaft**: je Mitglied eine Seite (Gäste keine),
    Knopf "Urkunden" in der Meisterschaft. Design: Entwurf "D · Maritim mit Jolle" (blaues
    Wellenband oben mit Logo + Vereinsname + "Vereinsmeisterschaft JJJJ", "URKUNDE" in Barlow
    Condensed, Name groß, große Platzziffer, Kennzahlen "Regatten gesegelt x / y", "Punkte",
@@ -187,16 +211,16 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
    #5F6770, 3 Bronze #8F5530, sonst Blau #1F6FB8. Braucht neu: Vereinsname, Ort, Datum der
    Siegerehrung, Bezeichnungen der Unterschriften (Einstellungen), Schriften als Assets (OFL),
    PdfLayout-Ops für Kreis/Pfad/gestrichelt. Entwürfe liegen als privates Design-Artefakt im Claude-Chat.
-3. Startgruppen (nur bei Bedarf): Variante "versetzter Start, gemeinsame Wertung" = mittlerer
+4. Startgruppen (nur bei Bedarf): Variante "versetzter Start, gemeinsame Wertung" = mittlerer
    Aufwand (Startgruppe je Meldung, Timer läuft bis zum letzten Start weiter, gesegelte Zeit ab
    Start der eigenen Gruppe, Wertung unverändert). Getrennte Wertungen je Gruppe = deutlich größer.
-4. Saison 2025 (4 Regatten) nachtragen, Gäste abwählen, mit den alten Unterlagen vergleichen.
+5. Saison 2025 (4 Regatten) nachtragen, Gäste abwählen, mit den alten Unterlagen vergleichen.
    Danach eine Sicherung außerhalb des Handys ablegen.
-5. Datenschutz: "Gelöschte Einträge endgültig entfernen" (Löschen ist bisher nur Markierung,
+6. Datenschutz: "Gelöschte Einträge endgültig entfernen" (Löschen ist bisher nur Markierung,
    Gelöschtes steht weiter in DB und Sicherungen).
-6. Optional: Excel-Import alter Regatten vom PC (Vorlage aus der App, Vorschau vor dem Einlesen).
-7. Design weiter: restliche Bildschirme an die Startseite angleichen, falls gewünscht.
-8. Später: Sync / Webanwendung (Datenmodell ist darauf vorbereitet).
+7. Optional: Excel-Import alter Regatten vom PC (Vorlage aus der App, Vorschau vor dem Einlesen).
+8. Design weiter: restliche Bildschirme an die Startseite angleichen, falls gewünscht.
+9. Später: Sync / Webanwendung (Datenmodell ist darauf vorbereitet).
 
 ## Aufbau (app/src/main/java/de/regatta)
 - scoring/Scoring.kt      - Wertungslogik (rein, getestet)
@@ -206,6 +230,7 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
 - eval/Championship.kt    - Vereinsmeisterschaft einer Saison (rein, getestet)
 - boats/BoatCatalog.kt    - Startliste (DSV-Werte), Klassenabgleich, Vorschläge (rein, getestet)
 - boats/Members.kt        - Mitglieder: Sortierung, Vorschläge, Übernahme aus Meldungen (rein, getestet)
+- briefing/Briefing.kt    - Besprechung: Startvorlage, Kopie je Regatta, Erinnerung (rein, getestet)
 - export/Report.kt        - Berichtsmodell (Tabellen) für Regatta und Meisterschaft (rein, getestet)
 - export/PdfLayout.kt     - Seitenaufbau als Zeichenbefehle (rein, getestet)
 - export/Xlsx.kt          - .xlsx-Schreiber ohne Zusatzbibliothek (rein, getestet)
@@ -217,14 +242,14 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
 - backup/AutoBackup.kt    - Fingerabdruck, Aufräumen, Erinnerungszeitpunkt (rein, getestet)
 - backup/MailContent.kt   - Regatten/Betreff/Text der Mail-Sicherung (rein, getestet)
 - backup/AndroidAutoBackup.kt - Ordner-Sicherung, Mail, Wecker + Benachrichtigung (ReminderReceiver)
-- data/Database.kt        - Room-Entities, DAO, Migrationen 1->13
+- data/Database.kt        - Room-Entities, DAO, Migrationen 1->14
 - RegattaViewModel.kt     - alle Datenzugriffe
 - MainActivity.kt         - Navigation, Regattaliste (☰-Menü), Meldeliste, Melde-Dialog
-- RaceScreens.kt, StandingsScreen.kt, ChampionshipScreen.kt, BoatClassScreen.kt, MemberScreen.kt,
+- RaceScreens.kt, StandingsScreen.kt, ChampionshipScreen.kt, BoatClassScreen.kt, MemberScreen.kt, BriefingScreens.kt,
   SettingsScreen.kt, ExportMenu.kt, CrashLog.kt, Splash.kt, Theme.kt, BackupReminder.kt - Oberfläche
 - res/mipmap-*            - App-Symbol (Vorder-/Hintergrund, mipmap-anydpi-v26/ic_launcher.xml)
 - res/xml/file_paths.xml  - FileProvider für Export (cache/export/)
-- Tests: app/src/test/java/de/regatta/... (scoring, eval, timer, boats, export, backup) - 81 Tests
+- Tests: app/src/test/java/de/regatta/... (scoring, eval, timer, boats, briefing, export, backup) - 91 Tests
 
 ## Regeln für die Entwicklung
 - Neue Spalten/Tabellen immer mit Migration (Database.kt) und DB_VERSION +1 (backup/Backup.kt);

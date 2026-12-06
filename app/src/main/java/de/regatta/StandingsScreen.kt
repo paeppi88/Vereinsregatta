@@ -49,6 +49,8 @@ fun StandingsScreen(vm: RegattaViewModel, regatta: Regatta, onBack: () -> Unit) 
     val boats by remember(regatta.id) { vm.boats(regatta.id) }.collectAsState(initial = emptyList())
     val races by remember(regatta.id) { vm.races(regatta.id) }.collectAsState(initial = emptyList())
     val results by remember(regatta.id) { vm.regattaResults(regatta.id) }.collectAsState(initial = emptyList())
+    val briefing by remember(regatta.id) { vm.briefing(regatta.id) }.collectAsState(initial = emptyList())
+    val ctx = androidx.compose.ui.platform.LocalContext.current
 
     val rule = DiscardRule(regatta.discardEnabled, regatta.discardMinRaces, regatta.discardCount)
     val standings = remember(boats, races, results, rule) { computeStandings(boats, races, results, rule) }
@@ -62,7 +64,7 @@ fun StandingsScreen(vm: RegattaViewModel, regatta: Regatta, onBack: () -> Unit) 
                 navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
                 actions = {
                     ExportMenu(enabled = n > 0, disabledHint = "Noch kein abgeschlossener Lauf.") {
-                        regattaReport(regatta, boats, races, results)
+                        regattaReport(regatta, boats, races, results, if (AppPrefs.briefingInPdf(ctx)) briefing else emptyList())
                     }
                 }
             )

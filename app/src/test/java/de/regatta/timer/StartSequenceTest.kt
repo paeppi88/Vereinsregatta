@@ -94,6 +94,37 @@ class StartSequenceTest {
     }
 
     @Test
+    fun prepFiveMinutesStartsDirectlyWithFiveMinuteSignal() {
+        val prep = 300_000L
+        val s0 = StartSequence.state(0, prep)
+        assertEquals(Phase.CLASS_FLAG_UP, s0.phase)
+        assertEquals("5:00", s0.text)
+        assertEquals(Signal.FIVE, s0.signal)
+        assertEquals(Signal.FOUR, StartSequence.state(60_000, prep).signal)
+        assertEquals(Signal.START, StartSequence.state(300_000, prep).signal)
+    }
+
+    @Test
+    fun prepFifteenMinutes() {
+        val prep = 900_000L
+        val s0 = StartSequence.state(0, prep)
+        assertEquals(Phase.PREPARATION, s0.phase)
+        assertEquals("15:00", s0.text)
+        assertNull(s0.signal)
+        assertEquals(Signal.FIVE, StartSequence.state(600_000, prep).signal)
+        assertEquals(Phase.RUNNING, StartSequence.state(900_000, prep).phase)
+    }
+
+    @Test
+    fun adjustPrepStaysInRange() {
+        assertEquals(370, StartSequence.adjustPrep(360, 10))
+        assertEquals(300, StartSequence.adjustPrep(310, -60))
+        assertEquals(900, StartSequence.adjustPrep(880, 60))
+        assertEquals(420, StartSequence.adjustPrep(360, 60))
+        assertEquals(360, StartSequence.DEFAULT_PREP_SECONDS)
+    }
+
+    @Test
     fun formatClockTenths() {
         assertEquals("0:45,1", StartSequence.formatClockTenths(45_123))
         assertEquals("1:02:05,9", StartSequence.formatClockTenths(3_725_950))

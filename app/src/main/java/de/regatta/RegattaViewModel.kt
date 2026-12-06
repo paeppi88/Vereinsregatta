@@ -14,7 +14,14 @@ import de.regatta.data.Boat
 import de.regatta.data.BoatClass
 import de.regatta.data.ChampionshipSettings
 import de.regatta.data.FinishStamp
+import de.regatta.data.BriefingItem
+import de.regatta.data.BriefingTemplateItem
 import de.regatta.data.Member
+import de.regatta.briefing.briefingFromTemplate
+import de.regatta.briefing.defaultTemplate
+import de.regatta.briefing.moveTemplateItem
+import de.regatta.briefing.nextPosition
+import de.regatta.briefing.toggleChecked
 import de.regatta.data.Race
 import de.regatta.data.RaceResult
 import de.regatta.data.Regatta
@@ -65,7 +72,7 @@ class RegattaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addRace(regattaId: String) = viewModelScope.launch {
         val next = dao.maxRaceNumber(regattaId) + 1
-        val prep = dao.lastPrepSeconds(regattaId) ?: StartSequence.MAX_PREP_SECONDS
+        val prep = dao.lastPrepSeconds(regattaId) ?: StartSequence.DEFAULT_PREP_SECONDS
         // Wurde der vorige Lauf nachgetragen, wird auch der neue nachgetragen.
         val manual = (dao.lastRaceManual(regattaId) ?: 0) != 0
         dao.upsertRace(Race(UUID.randomUUID().toString(), regattaId, next, prepSeconds = prep, manual = manual))
@@ -89,7 +96,7 @@ class RegattaViewModel(app: Application) : AndroidViewModel(app) {
         dao.deleteResult(result.id, System.currentTimeMillis())
     }
 
-    /** Vorlaufzeit vor dem 5-Minuten-Signal: 5:10 bis 6:00 in 10-Sekunden-Schritten. */
+    /** Uhrstart vor dem Start: 5:00 bis 15:00 (siehe StartSequence). */
     fun setPrepSeconds(race: Race, seconds: Int) = viewModelScope.launch {
         val s = seconds.coerceIn(StartSequence.MIN_PREP_SECONDS, StartSequence.MAX_PREP_SECONDS)
         dao.upsertRace(race.copy(prepSeconds = s, updatedAt = System.currentTimeMillis()))
@@ -291,6 +298,81 @@ class RegattaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun importMembers(list: List<Member>) = viewModelScope.launch {
         if (list.isNotEmpty()) dao.upsertMembers(list)
+    }
+
+    // ---------- Steuerleutebesprechung ----------
+
+    private val briefingLock = Mutex()
+
+    val briefingTemplate: Flow<List<BriefingTemplateItem>> = dao.briefingTemplate()
+
+    /** Legt beim allerersten Mal die Startvorlage an (danach nie wieder, auch wenn alles gelöscht wurde). */
+    suspend fun ensureBriefingTemplate() = briefingLock.withLock { ensureTemplateLocked() }
+
+    private suspend fun ensureTemplateLocked() {
+        if (dao.briefingTemplateRowCount() == 0) {
+            dao.upsertBriefingTemplateItems(defaultTemplate(System.currentTimeMillis()) { UUID.randomUUID().toString() })
+        }
+    }
+
+    fun saveTemplateItem(old: BriefingTemplateItem?, title: String, hint: String, withValue: Boolean) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val item = old?.copy(title = title.trim(), hint = hint.trim(), withValue = withValue, updatedAt = now)
+            ?: BriefingTemplateItem(
+                UUID.randomUUID().toString(),
+                nextPosition(dao.briefingTemplateNow().map { it.position }),
+                title.trim(), hint.trim(), withValue, updatedAt = now
+            )
+        dao.upsertBriefingTemplateItems(listOf(item))
+    }
+
+    fun deleteTemplateItem(item: BriefingTemplateItem) = viewModelScope.launch {
+        dao.upsertBriefingTemplateItems(listOf(item.copy(deleted = true, updatedAt = System.currentTimeMillis())))
+    }
+
+    fun moveTemplate(item: BriefingTemplateItem, delta: Int) = viewModelScope.launch {
+        val changed = moveTemplateItem(dao.briefingTemplateNow(), item.id, delta, System.currentTimeMillis())
+        if (changed.isNotEmpty()) dao.upsertBriefingTemplateItems(changed)
+    }
+
+    fun briefing(regattaId: String): Flow<List<BriefingItem>> = dao.briefing(regattaId)
+
+    /** Anzahl aller Zeilen (auch gelöschte): 0 = Besprechung dieser Regatta nie geöffnet. */
+    fun briefingRows(regattaId: String): Flow<Int> = dao.briefingRowCountFlow(regattaId)
+
+    /** Beim ersten Öffnen: Kopie der Vereinsvorlage für diese Regatta. */
+    suspend fun ensureBriefing(regattaId: String) = briefingLock.withLock {
+        if (dao.briefingRowCount(regattaId) > 0) return@withLock
+        ensureTemplateLocked()
+        val items = briefingFromTemplate(dao.briefingTemplateNow(), regattaId, System.currentTimeMillis()) {
+            UUID.randomUUID().toString()
+        }
+        dao.upsertBriefingItems(items)
+    }
+
+    fun toggleBriefing(item: BriefingItem) = viewModelScope.launch {
+        dao.upsertBriefingItems(listOf(toggleChecked(item, System.currentTimeMillis())))
+    }
+
+    fun setBriefingValue(item: BriefingItem, value: String) = viewModelScope.launch {
+        dao.upsertBriefingItems(listOf(item.copy(value = value, updatedAt = System.currentTimeMillis())))
+    }
+
+    /** Eigener Punkt nur für diese Regatta (oder Punkt der Regatta bearbeiten). */
+    fun saveBriefingItem(regattaId: String, old: BriefingItem?, title: String, hint: String, withValue: Boolean) =
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val item = old?.copy(title = title.trim(), hint = hint.trim(), withValue = withValue, updatedAt = now)
+                ?: BriefingItem(
+                    UUID.randomUUID().toString(), regattaId,
+                    nextPosition(dao.briefingNow(regattaId).map { it.position }),
+                    title.trim(), hint.trim(), withValue, updatedAt = now
+                )
+            dao.upsertBriefingItems(listOf(item))
+        }
+
+    fun deleteBriefingItem(item: BriefingItem) = viewModelScope.launch {
+        dao.upsertBriefingItems(listOf(item.copy(deleted = true, updatedAt = System.currentTimeMillis())))
     }
 
     // Muss am Ende der Klasse stehen: init-Blöcke laufen in Code-Reihenfolge,

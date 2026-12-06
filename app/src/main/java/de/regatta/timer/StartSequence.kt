@@ -31,10 +31,18 @@ data class SequenceState(val phase: Phase, val seconds: Long, val signal: Signal
  * Display zwischendurch gesperrt war oder die App kurz pausiert wurde.
  */
 object StartSequence {
-    /** Standard: Uhr startet bei 6:00. Einstellbar von 5:10 bis 6:00 in 10-Sekunden-Schritten. */
+    /**
+     * Standard: Uhr startet bei 6:00. Einstellbar von 5:00 (Start direkt mit dem 5-Minuten-Signal)
+     * bis 15:00 in 10-Sekunden-Schritten.
+     */
     const val PREP_MS = 6 * 60_000L
-    const val MIN_PREP_SECONDS = 310
-    const val MAX_PREP_SECONDS = 360
+    const val DEFAULT_PREP_SECONDS = 360
+    const val MIN_PREP_SECONDS = 300
+    const val MAX_PREP_SECONDS = 900
+
+    /** Vorlaufzeit ändern (z. B. +10 s oder -1 min), begrenzt auf den erlaubten Bereich. */
+    fun adjustPrep(current: Int, deltaSeconds: Int): Int =
+        (current + deltaSeconds).coerceIn(MIN_PREP_SECONDS, MAX_PREP_SECONDS)
     const val SIGNAL_VISIBLE_MS = 8_000L
     private const val MAX_CLOCK_DEVIATION_MS = 120_000L
 

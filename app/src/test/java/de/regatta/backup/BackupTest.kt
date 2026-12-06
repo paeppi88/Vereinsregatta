@@ -4,6 +4,8 @@ import de.regatta.data.Boat
 import de.regatta.data.BoatClass
 import de.regatta.data.ChampionshipSettings
 import de.regatta.data.FinishStamp
+import de.regatta.data.BriefingItem
+import de.regatta.data.BriefingTemplateItem
 import de.regatta.data.Member
 import de.regatta.data.Race
 import de.regatta.data.RaceResult
@@ -16,7 +18,12 @@ import kotlin.test.assertTrue
 
 class BackupTest {
 
-    private fun sample(logo: ByteArray? = byteArrayOf(1, 2, 3, -1), members: List<Member> = emptyList()) = BackupData(
+    private fun sample(
+        logo: ByteArray? = byteArrayOf(1, 2, 3, -1),
+        members: List<Member> = emptyList(),
+        briefingTemplate: List<BriefingTemplateItem> = emptyList(),
+        briefingItems: List<BriefingItem> = emptyList()
+    ) = BackupData(
         dbVersion = DB_VERSION,
         appVersion = "0.13",
         createdAt = 1_764_358_860_000L,
@@ -41,7 +48,9 @@ class BackupTest {
         championshipSettings = listOf(ChampionshipSettings("c1", 2025, true, 3, 1, "gast eins\ngast zwei", updatedAt = 15L)),
         boatClasses = listOf(BoatClass("k1", 2025, "Snipe", 110.0, updatedAt = 16L)),
         logoPng = logo,
-        members = members
+        members = members,
+        briefingTemplate = briefingTemplate,
+        briefingItems = briefingItems
     )
 
     @Test
@@ -70,6 +79,21 @@ class BackupTest {
         val back = decodeBackup(encodeBackup(sample(members = m)))
         assertEquals(m, back.members)
         assertEquals("1 Regatta (2025), 1 Meldung, 2 Läufe, 2 Mitglieder, mit Logo", back.summary().text())
+    }
+
+    @Test
+    fun briefingRoundTrip() {
+        val tpl = listOf(BriefingTemplateItem("t1", 0, "Kurs / Bahn", "Hinweis \"mit\" Zeichen\nund Zeile", withValue = true, updatedAt = 30L))
+        val items = listOf(
+            BriefingItem("b1", "r1", 0, "Kurs / Bahn", "H", true, true, "Dreieck, 2 Runden", 1234L, updatedAt = 31L),
+            BriefingItem("b2", "r1", 1, "Schwimmwesten", "", false, false, "", null, deleted = true, updatedAt = 32L)
+        )
+        val back = decodeBackup(encodeBackup(sample(briefingTemplate = tpl, briefingItems = items)))
+        assertEquals(tpl, back.briefingTemplate)
+        assertEquals(items, back.briefingItems)
+        val a = sample(briefingItems = items)
+        val b = sample(briefingItems = listOf(items[0].copy(checked = false, checkedAt = null, updatedAt = 40L), items[1]))
+        assertTrue(backupFingerprint(a) != backupFingerprint(b))
     }
 
     @Test
@@ -118,6 +142,7 @@ class BackupTest {
         assertEquals(110.0, d.boats.single().yardstick)
         assertTrue(d.results.isEmpty())
         assertTrue(d.members.isEmpty())
+        assertTrue(d.briefingItems.isEmpty())
         assertNull(d.logoPng)
     }
 

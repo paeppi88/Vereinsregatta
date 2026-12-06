@@ -201,7 +201,7 @@ object AutoBackupStore {
     suspend fun sendMail(activity: Context, day: LocalDate = LocalDate.now()): String? {
         val ctx = activity.applicationContext
         val data = BackupStore.snapshot(ctx)
-        val regs = mailRegattas(data, day)
+        val regs = mailRegattas(data, day, de.regatta.AppPrefs.briefingInPdf(ctx))
         val files = runCatching {
             withContext(Dispatchers.IO) {
                 val dir = File(ctx.cacheDir, "export").apply { mkdirs() }

@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import de.regatta.briefing.StartReminder
+import de.regatta.briefing.startReminder
 import de.regatta.data.Boat
 import de.regatta.data.FinishStamp
 import de.regatta.data.Race
@@ -160,7 +163,7 @@ fun RaceListScreen(
 // ---------- Lauf-Bildschirm: Start-Timer und Zielankunft ----------
 
 @Composable
-fun RaceScreen(vm: RegattaViewModel, raceId: String, onBack: () -> Unit) {
+fun RaceScreen(vm: RegattaViewModel, raceId: String, onBack: () -> Unit, onBriefing: () -> Unit = {}) {
     val race by remember(raceId) { vm.race(raceId) }.collectAsState(initial = null)
 
     // Display an lassen, solange dieser Bildschirm offen ist (die Zeit läuft auch bei Sperre weiter).
@@ -183,7 +186,7 @@ fun RaceScreen(vm: RegattaViewModel, raceId: String, onBack: () -> Unit) {
     if (r == null) {
         Box(Modifier.fillMaxSize().statusBarsPadding()) { Text("Lade...", Modifier.padding(24.dp)) }
     } else {
-        RaceContent(vm, r, nowElapsed, onBack)
+        RaceContent(vm, r, nowElapsed, onBack, onBriefing)
     }
 }
 
@@ -207,7 +210,7 @@ private fun phaseText(p: Phase, div: Int): String = when (p) {
 }
 
 @Composable
-private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack: () -> Unit) {
+private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack: () -> Unit, onBriefing: () -> Unit) {
     val pe = r.pressedAtElapsed
     val pw = r.pressedAtWall
     val seq: SequenceState? = if (pe != null && pw != null) {
@@ -235,6 +238,17 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
     }
     val fg = if (seq == null && !manualOpen) MaterialTheme.colorScheme.onBackground else Color.White
     var showLeaveManual by remember { mutableStateOf(false) }
+
+    // Erinnerung an die Steuerleutebesprechung vor dem ersten Start der Regatta.
+    // Wird laufend berechnet, damit der Startknopf ohne Verzögerung reagiert.
+    val ctx = LocalContext.current
+    val regattaRaces by remember(r.regattaId) { vm.races(r.regattaId) }.collectAsState(initial = emptyList())
+    val briefingItems by remember(r.regattaId) { vm.briefing(r.regattaId) }.collectAsState(initial = emptyList())
+    val briefingRows by remember(r.regattaId) { vm.briefingRows(r.regattaId) }.collectAsState(initial = -1)
+    val remindOn = remember { AppPrefs.remindBriefing(ctx) }
+    val reminder = if (briefingRows < 0) null
+    else startReminder(remindOn, regattaRaces, briefingItems, opened = briefingRows > 0)
+    var askBriefing by remember { mutableStateOf<StartReminder?>(null) }
 
     Box(Modifier.fillMaxSize().background(bg)) {
         Column(
@@ -309,7 +323,7 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
                     val prepText = prepLabel
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(
-                            onClick = { vm.setPrepSeconds(r, r.prepSeconds - 10) },
+                            onClick = { vm.setPrepSeconds(r, StartSequence.adjustPrep(r.prepSeconds, -10)) },
                             enabled = !r.demo && r.prepSeconds > StartSequence.MIN_PREP_SECONDS,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = fg)
                         ) { Text("-10 s") }
@@ -327,10 +341,22 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
                             )
                         }
                         OutlinedButton(
-                            onClick = { vm.setPrepSeconds(r, r.prepSeconds + 10) },
+                            onClick = { vm.setPrepSeconds(r, StartSequence.adjustPrep(r.prepSeconds, 10)) },
                             enabled = !r.demo && r.prepSeconds < StartSequence.MAX_PREP_SECONDS,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = fg)
                         ) { Text("+10 s") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(
+                            onClick = { vm.setPrepSeconds(r, StartSequence.adjustPrep(r.prepSeconds, -60)) },
+                            enabled = !r.demo && r.prepSeconds > StartSequence.MIN_PREP_SECONDS,
+                            colors = ButtonDefaults.textButtonColors(contentColor = fg)
+                        ) { Text("-1 min") }
+                        TextButton(
+                            onClick = { vm.setPrepSeconds(r, StartSequence.adjustPrep(r.prepSeconds, 60)) },
+                            enabled = !r.demo && r.prepSeconds < StartSequence.MAX_PREP_SECONDS,
+                            colors = ButtonDefaults.textButtonColors(contentColor = fg)
+                        ) { Text("+1 min") }
                     }
                     Spacer(Modifier.height(24.dp))
                     Text(
@@ -366,7 +392,7 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
 
                 if (seq == null) {
                     Button(
-                        onClick = { vm.startRace(r) },
+                        onClick = { if (reminder == null) vm.startRace(r) else askBriefing = reminder },
                         modifier = Modifier.fillMaxWidth().height(80.dp)
                     ) { Text("START (Uhr ab $prepLabel)", fontSize = 22.sp) }
                     Spacer(Modifier.height(8.dp))
@@ -446,6 +472,29 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
                 }
             }
         }
+    }
+
+    askBriefing?.let { rem ->
+        AlertDialog(
+            onDismissRequest = { askBriefing = null },
+            title = { Text("Steuerleutebesprechung") },
+            text = {
+                Text(
+                    when (rem) {
+                        StartReminder.NotOpened -> "Die Besprechung wurde für diese Regatta noch nicht abgehakt."
+                        is StartReminder.Open ->
+                            if (rem.count == 1) "1 Punkt der Besprechung ist noch offen."
+                            else "${rem.count} Punkte der Besprechung sind noch offen."
+                    } + "\n\nBei \"Trotzdem starten\" läuft die Uhr ab dem Tippen."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { askBriefing = null; vm.startRace(r) }) { Text("Trotzdem starten") }
+            },
+            dismissButton = {
+                TextButton(onClick = { askBriefing = null; onBriefing() }) { Text("Zur Besprechung") }
+            }
+        )
     }
 
     if (showLeaveManual) {

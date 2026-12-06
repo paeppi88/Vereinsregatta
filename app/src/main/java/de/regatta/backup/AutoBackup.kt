@@ -18,7 +18,8 @@ val REMINDER_TIME: LocalTime = LocalTime.of(20, 0)
 fun backupFingerprint(d: BackupData): String {
     val neutral = BackupData(
         d.dbVersion, "", 0L, d.regattas, d.boats, d.races, d.results, d.stamps,
-        d.championshipSettings, d.boatClasses, d.logoPng, d.members
+        d.championshipSettings, d.boatClasses, d.logoPng, d.members,
+        d.briefingTemplate, d.briefingItems
     )
     val bytes = MessageDigest.getInstance("SHA-256").digest(encodeBackup(neutral).toByteArray(Charsets.UTF_8))
     return bytes.joinToString("") { "%02x".format(it) }

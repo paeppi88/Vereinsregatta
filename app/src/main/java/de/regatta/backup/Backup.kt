@@ -4,6 +4,8 @@ import de.regatta.data.Boat
 import de.regatta.data.BoatClass
 import de.regatta.data.ChampionshipSettings
 import de.regatta.data.FinishStamp
+import de.regatta.data.BriefingItem
+import de.regatta.data.BriefingTemplateItem
 import de.regatta.data.Member
 import de.regatta.data.Race
 import de.regatta.data.RaceResult
@@ -14,7 +16,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Base64
 
 /** Datenbank-Version. Wird auch in Database.kt (@Database) verwendet: nur hier erhöhen. */
-const val DB_VERSION = 13
+const val DB_VERSION = 14
 
 const val BACKUP_FORMAT = "vereinsregatta-sicherung"
 const val BACKUP_FORMAT_VERSION = 1
@@ -35,7 +37,9 @@ class BackupData(
     val championshipSettings: List<ChampionshipSettings>,
     val boatClasses: List<BoatClass>,
     val logoPng: ByteArray?,
-    val members: List<Member> = emptyList()
+    val members: List<Member> = emptyList(),
+    val briefingTemplate: List<BriefingTemplateItem> = emptyList(),
+    val briefingItems: List<BriefingItem> = emptyList()
 )
 
 /** Kurzübersicht für die Rückfrage vor dem Einlesen. */
@@ -107,7 +111,9 @@ fun encodeBackup(d: BackupData): String = Json.write(
             "FinishStamp" to d.stamps.map { it.toMap() },
             "ChampionshipSettings" to d.championshipSettings.map { it.toMap() },
             "BoatClass" to d.boatClasses.map { it.toMap() },
-            "Member" to d.members.map { it.toMap() }
+            "Member" to d.members.map { it.toMap() },
+            "BriefingTemplateItem" to d.briefingTemplate.map { it.toMap() },
+            "BriefingItem" to d.briefingItems.map { it.toMap() }
         ),
         "logoPng" to d.logoPng?.let { Base64.getEncoder().encodeToString(it) }
     )
@@ -157,6 +163,17 @@ private fun BoatClass.toMap() = linkedMapOf(
 
 private fun Member.toMap() = linkedMapOf(
     "id" to id, "name" to name, "boatType" to boatType,
+    "deleted" to deleted, "updatedAt" to updatedAt
+)
+
+private fun BriefingTemplateItem.toMap() = linkedMapOf(
+    "id" to id, "position" to position, "title" to title, "hint" to hint,
+    "withValue" to withValue, "deleted" to deleted, "updatedAt" to updatedAt
+)
+
+private fun BriefingItem.toMap() = linkedMapOf(
+    "id" to id, "regattaId" to regattaId, "position" to position, "title" to title, "hint" to hint,
+    "withValue" to withValue, "checked" to checked, "value" to value, "checkedAt" to checkedAt,
     "deleted" to deleted, "updatedAt" to updatedAt
 )
 
@@ -268,6 +285,21 @@ fun decodeBackup(text: String): BackupData {
         members = rows("Member").map {
             Member(
                 it.id(), it.str("name", ""), it.str("boatType", ""),
+                deleted = it.bool("deleted", false), updatedAt = it.long("updatedAt", now)
+            )
+        },
+        briefingTemplate = rows("BriefingTemplateItem").map {
+            BriefingTemplateItem(
+                it.id(), it.int("position", 0), it.str("title", ""), it.str("hint", ""),
+                withValue = it.bool("withValue", false),
+                deleted = it.bool("deleted", false), updatedAt = it.long("updatedAt", now)
+            )
+        },
+        briefingItems = rows("BriefingItem").map {
+            BriefingItem(
+                it.id(), it.req("regattaId"), it.int("position", 0), it.str("title", ""), it.str("hint", ""),
+                withValue = it.bool("withValue", false), checked = it.bool("checked", false),
+                value = it.str("value", ""), checkedAt = it.longOrNull("checkedAt"),
                 deleted = it.bool("deleted", false), updatedAt = it.long("updatedAt", now)
             )
         }

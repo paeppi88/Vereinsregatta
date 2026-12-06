@@ -52,6 +52,20 @@ object AppPrefs {
     fun setPdfOrientation(ctx: Context, value: PdfOrientation) {
         prefs(ctx).edit().putString("pdfOrientation", value.name).apply()
     }
+
+    /** Steuerleutebesprechung im Ergebnis-PDF/Excel ausgeben (Standard: ja). */
+    fun briefingInPdf(ctx: Context): Boolean = prefs(ctx).getBoolean("briefingInPdf", true)
+
+    fun setBriefingInPdf(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean("briefingInPdf", value).apply()
+    }
+
+    /** Vor dem ersten Start einer Regatta an offene Besprechungspunkte erinnern (Standard: ja). */
+    fun remindBriefing(ctx: Context): Boolean = prefs(ctx).getBoolean("remindBriefing", true)
+
+    fun setRemindBriefing(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean("remindBriefing", value).apply()
+    }
 }
 
 /** App-Symbol wie auf dem Startbildschirm des Handys (Vorder- und Hintergrund, abgerundet). */

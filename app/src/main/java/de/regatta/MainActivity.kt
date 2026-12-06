@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.sp
 import de.regatta.backup.AutoBackupStore
 import de.regatta.boats.PastBoat
 import de.regatta.boats.crewSuggestions
+import de.regatta.briefing.briefingDoneAt
+import de.regatta.briefing.formatTime
+import de.regatta.briefing.openCount
 import de.regatta.boats.crewsForHelm
 import de.regatta.boats.findMember
 import de.regatta.boats.helmSuggestions
@@ -79,7 +82,7 @@ import de.regatta.data.Regatta
 import java.time.LocalDate
 import java.util.UUID
 
-const val APP_VERSION = "0.17"
+const val APP_VERSION = "0.18"
 
 class MainActivity : ComponentActivity() {
     /** Wird bei jedem Zurückkehren in die App erhöht (Prüfung der Mail-Erinnerung). */
@@ -133,14 +136,20 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
     var showChampionship by rememberSaveable { mutableStateOf(false) }
     var showBoatClasses by rememberSaveable { mutableStateOf(false) }
     var showMembers by rememberSaveable { mutableStateOf(false) }
+    var showBriefingTemplate by rememberSaveable { mutableStateOf(false) }
+    var showBriefing by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val regattas by vm.regattas.collectAsState(initial = emptyList())
     val selected = regattas.firstOrNull { it.id == selectedId }
     val currentRaceId = raceId
 
-    BackHandler(enabled = selected != null || showChampionship || showBoatClasses || showMembers || showSettings) {
+    BackHandler(enabled = selected != null || showChampionship || showBoatClasses || showMembers || showBriefingTemplate || showSettings) {
         when {
-            selected == null -> { showChampionship = false; showBoatClasses = false; showMembers = false; showSettings = false }
+            selected == null -> {
+                showChampionship = false; showBoatClasses = false; showMembers = false
+                showBriefingTemplate = false; showSettings = false
+            }
+            showBriefing -> showBriefing = false
             raceId != null -> raceId = null
             showRaces -> showRaces = false
             showStandings -> showStandings = false
@@ -152,6 +161,8 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
         Surface(Modifier.fillMaxSize()) {
             if (selected == null && showSettings) {
                 SettingsScreen(onBack = { showSettings = false })
+            } else if (selected == null && showBriefingTemplate) {
+                BriefingTemplateScreen(vm = vm, onBack = { showBriefingTemplate = false })
             } else if (selected == null && showMembers) {
                 MemberScreen(vm = vm, onBack = { showMembers = false })
             } else if (selected == null && showBoatClasses) {
@@ -161,10 +172,13 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
             } else if (selected == null) {
                 RegattaListScreen(
                     regattas = regattas,
-                    onOpen = { selectedId = it.id; showRaces = false; showStandings = false; raceId = null },
+                    onOpen = {
+                        selectedId = it.id; showRaces = false; showStandings = false; showBriefing = false; raceId = null
+                    },
                     onChampionship = { showChampionship = true },
                     onBoatClasses = { showBoatClasses = true },
                     onMembers = { showMembers = true },
+                    onBriefingTemplate = { showBriefingTemplate = true },
                     onSettings = { showSettings = true },
                     onAdd = { name, date, officer -> vm.addRegatta(name, date, officer) },
                     onEdit = { r, name, date, officer ->
@@ -172,8 +186,10 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
                     },
                     onDelete = { vm.deleteRegatta(it.id) }
                 )
+            } else if (showBriefing) {
+                BriefingScreen(vm = vm, regatta = selected, onBack = { showBriefing = false })
             } else if (currentRaceId != null) {
-                RaceScreen(vm = vm, raceId = currentRaceId, onBack = { raceId = null })
+                RaceScreen(vm = vm, raceId = currentRaceId, onBack = { raceId = null }, onBriefing = { showBriefing = true })
             } else if (showStandings) {
                 StandingsScreen(vm = vm, regatta = selected, onBack = { showStandings = false })
             } else if (showRaces) {
@@ -191,6 +207,14 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
                 val classes by remember(year) { vm.boatClasses(year) }.collectAsState(initial = emptyList())
                 val history by vm.history.collectAsState(initial = emptyList())
                 val members by vm.members.collectAsState(initial = emptyList())
+                val briefing by remember(selected.id) { vm.briefing(selected.id) }.collectAsState(initial = emptyList())
+                val briefingRows by remember(selected.id) { vm.briefingRows(selected.id) }.collectAsState(initial = 0)
+                val doneAt = briefingDoneAt(briefing)
+                val briefingStatus = when {
+                    briefingRows == 0 -> "Noch nicht begonnen"
+                    doneAt != null -> "Abgeschlossen um ${formatTime(doneAt)} Uhr"
+                    else -> "${briefing.size - openCount(briefing)} von ${briefing.size} abgehakt"
+                }
                 BoatListScreen(
                     regatta = selected,
                     boats = boats,
@@ -200,6 +224,8 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
                     onBack = { selectedId = null },
                     onRaces = { showRaces = true },
                     onStandings = { showStandings = true },
+                    briefingStatus = briefingStatus,
+                    onBriefing = { showBriefing = true },
                     onSave = { vm.saveBoat(it) },
                     onDelete = { vm.deleteBoat(it.id) }
                 )
@@ -218,6 +244,7 @@ fun RegattaListScreen(
     onChampionship: () -> Unit,
     onBoatClasses: () -> Unit,
     onMembers: () -> Unit,
+    onBriefingTemplate: () -> Unit,
     onSettings: () -> Unit,
     onAdd: (String, String, String) -> Unit,
     onEdit: (Regatta, String, String, String) -> Unit,
@@ -267,6 +294,10 @@ fun RegattaListScreen(
                             DropdownMenuItem(
                                 text = { Text("Mitglieder") },
                                 onClick = { menuOpen = false; onMembers() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Besprechung (Vorlage)") },
+                                onClick = { menuOpen = false; onBriefingTemplate() }
                             )
                             DropdownMenuItem(
                                 text = { Text("Bootsklassen & Yardstick") },
@@ -480,6 +511,8 @@ fun BoatListScreen(
     onBack: () -> Unit,
     onRaces: () -> Unit,
     onStandings: () -> Unit,
+    briefingStatus: String,
+    onBriefing: () -> Unit,
     onSave: (Boat) -> Unit,
     onDelete: (Boat) -> Unit
 ) {
@@ -504,17 +537,28 @@ fun BoatListScreen(
             ExtendedFloatingActionButton(onClick = { showAdd = true }) { Text("+ Boot melden") }
         }
     ) { padding ->
-        if (boats.isEmpty()) {
-            Text(
-                "Noch keine Boote gemeldet.",
-                modifier = Modifier.padding(padding).padding(16.dp)
-            )
-        } else {
             LazyColumn(
                 Modifier.padding(padding),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                item {
+                    Card(
+                        Modifier.fillMaxWidth().clickable { onBriefing() },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    ) {
+                        Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Steuerleutebesprechung", style = MaterialTheme.typography.titleMedium)
+                                Text(briefingStatus, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Text("›", style = MaterialTheme.typography.headlineSmall)
+                        }
+                    }
+                }
+                if (boats.isEmpty()) {
+                    item { Text("Noch keine Boote gemeldet.", Modifier.padding(top = 8.dp)) }
+                }
                 items(boats, key = { it.id }) { b ->
                     Card(Modifier.fillMaxWidth().clickable { editing = b }) {
                         Row(
@@ -545,7 +589,6 @@ fun BoatListScreen(
                     }
                 }
             }
-        }
     }
 
     if (showAdd) {

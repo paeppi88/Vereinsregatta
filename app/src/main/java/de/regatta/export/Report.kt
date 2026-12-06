@@ -1,5 +1,9 @@
 package de.regatta.export
 
+import de.regatta.briefing.briefingDoneAt
+import de.regatta.briefing.formatTime
+import de.regatta.data.BriefingItem
+import java.time.ZoneId
 import de.regatta.data.Boat
 import de.regatta.data.Race
 import de.regatta.data.RaceResult
@@ -115,11 +119,32 @@ private fun discardNote(rule: DiscardRule, n: Int, unit: String): String =
  * Regatta-Bericht: Gesamtwertung mit Punkten je Lauf, dann jeder abgeschlossene Lauf
  * mit Zeiten und Korrekturen, zuletzt noch einmal nur die Gesamtwertung (eigene Seite).
  */
+/**
+ * Steuerleutebesprechung als Tabelle: abgehakte Punkte mit Wert, offene Punkte als Hinweis.
+ * null = nichts abgehakt (dann kein Block im Export).
+ */
+fun briefingTable(items: List<BriefingItem>, zone: ZoneId = ZoneId.systemDefault()): Table? {
+    val live = items.filter { !it.deleted }.sortedBy { it.position }
+    val done = live.filter { it.checked }
+    if (done.isEmpty()) return null
+    val at = briefingDoneAt(live)
+    val title = "Steuerleutebesprechung" + (at?.let { " (abgeschlossen ${formatTime(it, zone)} Uhr)" } ?: "")
+    val cols = listOf(
+        Column("Punkt", 2.2f, Align.LEFT, 36.0),
+        Column("Festgelegt", 2.8f, Align.LEFT, 44.0)
+    )
+    val rows = done.map { listOf(text(it.title, bold = true), text(it.value.trim().ifEmpty { "besprochen" })) }
+    val open = live.filter { !it.checked }
+    val notes = if (open.isEmpty()) emptyList() else listOf("Nicht abgehakt: " + open.joinToString(", ") { it.title })
+    return Table(title, "Besprechung", cols, rows, notes)
+}
+
 fun regattaReport(
     regatta: Regatta,
     boats: List<Boat>,
     races: List<Race>,
-    results: List<RaceResult>
+    results: List<RaceResult>,
+    briefing: List<BriefingItem> = emptyList()
 ): Report {
     val rule = DiscardRule(regatta.discardEnabled, regatta.discardMinRaces, regatta.discardCount)
     val st = computeStandings(boats, races, results, rule)
@@ -158,6 +183,7 @@ fun regattaReport(
         } + num(r.total, bold = true)
     }
     tables += Table("Gesamtwertung", "Gesamtwertung", cols, rows, baseNotes, landscape = n > 6)
+    briefingTable(briefing)?.let { tables += it }
 
     // 2) Einzelne Läufe
     for (race in closed) {

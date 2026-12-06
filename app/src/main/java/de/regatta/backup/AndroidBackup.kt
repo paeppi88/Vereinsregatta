@@ -47,7 +47,9 @@ object BackupStore {
             championshipSettings = dao.dumpChampionshipSettings(),
             boatClasses = dao.dumpBoatClasses(),
             logoPng = LogoStore.bytes(ctx),
-            members = dao.dumpMembers()
+            members = dao.dumpMembers(),
+            briefingTemplate = dao.dumpBriefingTemplate(),
+            briefingItems = dao.dumpBriefingItems()
         )
     }
 
@@ -123,7 +125,7 @@ object BackupStore {
         db.withTransaction {
             dao.clearResults(); dao.clearStamps(); dao.clearRaces(); dao.clearBoats()
             dao.clearRegattas(); dao.clearChampionshipSettings(); dao.clearBoatClasses()
-            dao.clearMembers()
+            dao.clearMembers(); dao.clearBriefingTemplate(); dao.clearBriefingItems()
             dao.insertRegattas(data.regattas)
             dao.insertBoats(data.boats)
             dao.insertRaces(data.races)
@@ -132,6 +134,8 @@ object BackupStore {
             dao.insertChampionshipSettings(data.championshipSettings)
             dao.upsertBoatClasses(data.boatClasses)
             dao.insertMembers(data.members)
+            dao.upsertBriefingTemplateItems(data.briefingTemplate)
+            dao.upsertBriefingItems(data.briefingItems)
         }
         LogoStore.writeBytes(ctx, data.logoPng)
     }
