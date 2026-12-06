@@ -156,6 +156,8 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
 ## Repository und Lizenz
 - Öffentlich auf GitHub: `paeppi88/vereinsregatta`, Lizenz GPL-3.0 (LICENSE), Copyright paeppi88.
   Keine Vereinsdaten ins Repository (Namen, Adressen, Ergebnisse liegen nur in App/Sicherungen).
+- Commits von Claude: Autor paeppi88 <40436536+paeppi88@users.noreply.github.com>, Claude als
+  "Co-Authored-By"-Zeile in der Commit-Nachricht.
 
 ## Bau und Signatur (ab v0.17)
 - GitHub Actions (.github/workflows/build.yml): bei jedem Push auf main Tests
