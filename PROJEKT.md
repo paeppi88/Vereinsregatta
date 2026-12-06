@@ -39,7 +39,7 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
   die Liste des Vorjahres; allererster Start (leere Datenbank) legt die Startliste an
   (boats/BoatCatalog.kt, Werte = DSV-Yardstickzahlen 2025: Snipe 110, Finn 110 (Carbonmast),
   Ixylon 114 (Touren), Aquila Kiel 111, Aquila Schwert 107, Windy 102, Fighter 108, Fam 121,
-  Condor55 alt 118, Condor55 neu 116, Kielzugvogel 108, Astron Jolle 130, Laser Pico 136,
+  Condor55 alt (bis Bj 81) 118, Condor55 neu (ab Bj 81) 116, Kielzugvogel 108, Astron Jolle 130, Laser Pico 136,
   Laser Vago 106). Laut DSV hat die Revier-/Vereinsliste Vorrang; Änderungen macht der
   Verein in der App. Nach einer Neuinstallation zuerst die Sicherung einlesen. Ändern/Anlegen einer Klasse stellt nach Rückfrage alle
   Meldungen in Regatten **dieses Jahres** um (Abgleich über den Bootstyp-Namen);
