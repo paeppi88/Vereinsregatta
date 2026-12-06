@@ -160,7 +160,9 @@ Aktueller Stand: **v0.17** (versionCode 19), Datenbank-Version **13**.
 ## Bau und Signatur (ab v0.17)
 - GitHub Actions (.github/workflows/build.yml): bei jedem Push auf main Tests
   (`gradle testDebugUnitTest`) und signierte Release-APK als Artifact
-  (Actions > Lauf > Artifacts, "Vereinsregatta-<Version>-build<Nr>", 90 Tage).
+  (Actions > Lauf > Artifacts, 90 Tage) und als GitHub-Release "v<Version>" (gleiche Version
+  wird überschrieben). Fester Download-Link der neuesten APK:
+  https://github.com/paeppi88/vereinsregatta/releases/latest/download/Vereinsregatta.apk
 - Gradle 8.9 über gradle/actions/setup-gradle (kein Wrapper im Repo nötig).
 - Release-Signaturschlüssel (vereinsregatta-release.jks, Alias "vereinsregatta") liegt NUR als
   GitHub-Secrets (SIGNING_KEYSTORE_BASE64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS,
