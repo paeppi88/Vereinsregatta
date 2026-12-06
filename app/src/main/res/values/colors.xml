@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fensterhintergrund vor dem ersten Bild (passend zu Theme.kt) -->
+    <color name="app_background">#EEF1F5</color>
+    <color name="brand_blue">#2480D1</color>
+</resources>

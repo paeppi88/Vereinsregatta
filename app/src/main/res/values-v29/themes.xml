@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kein vom System erzwungenes Abdunkeln (z. B. Xiaomi): die App hat ein eigenes Nacht-Design -->
+    <style name="Theme.Vereinsregatta" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

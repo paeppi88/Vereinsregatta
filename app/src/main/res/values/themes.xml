@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hell/Dunkel folgt der Systemeinstellung; die Farben der Oberfläche kommen aus Theme.kt -->
+    <style name="Theme.Vereinsregatta" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+</resources>
