@@ -84,7 +84,7 @@ import de.regatta.data.Regatta
 import java.time.LocalDate
 import java.util.UUID
 
-const val APP_VERSION = "0.19"
+const val APP_VERSION = "0.19.1"
 
 class MainActivity : ComponentActivity() {
     /** Wird bei jedem Zurückkehren in die App erhöht (Prüfung der Mail-Erinnerung). */

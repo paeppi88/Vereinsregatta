@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.1
+- Updates lädt die App jetzt selbst herunter (mit Fortschrittsanzeige) und öffnet danach direkt die Installation. Beim ersten Mal fragt Android, ob die App Updates installieren darf.
+- Klappt der Download nicht, gibt es „Nochmal“ oder „Im Browser“.
+
 ## 0.19
 - Versetzter Start: In der Meldeliste unter ☰ einschalten. Danach bei jedem Boot festlegen, ob es 5, 10 … Minuten früher startet (z. B. Kreuzer). Der Start einer Gruppe ist das 5-Minuten-Signal der nächsten.
 - Die Startuhr zeigt nach dem ersten Start den Countdown und die Signale der nächsten Gruppe an.
