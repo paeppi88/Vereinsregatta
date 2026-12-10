@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.2
+- Die App braucht keine Erlaubnis mehr, andere Apps zu installieren. Deswegen hatte Google Play Protect Version 0.19.1 blockiert.
+- Updates lädt die App selbst herunter und legt sie in den Ordner Download. Von dort die Datei antippen und installieren.
+
 ## 0.19.1
 - Updates lädt die App jetzt selbst herunter (mit Fortschrittsanzeige) und öffnet danach direkt die Installation. Beim ersten Mal fragt Android, ob die App Updates installieren darf.
 - Klappt der Download nicht, gibt es „Nochmal“ oder „Im Browser“.

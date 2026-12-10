@@ -16,8 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.core.content.FileProvider
-import android.provider.Settings
+import android.app.DownloadManager
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import kotlinx.coroutines.launch
 import java.io.File
 import androidx.compose.runtime.LaunchedEffect
@@ -129,28 +132,48 @@ suspend fun downloadApk(ctx: Context, version: String, onProgress: (Int) -> Unit
         }
     }
 
-/** Darf die App Installationen öffnen? (Android-Einstellung "Unbekannte Apps installieren") */
-fun canInstall(ctx: Context): Boolean = ctx.packageManager.canRequestPackageInstalls()
-
-/** Öffnet die Android-Einstellung, in der man der App das Installieren erlaubt. */
-fun openInstallPermission(ctx: Context) {
+/**
+ * Legt die heruntergeladene APK in den öffentlichen Ordner "Download" (ab Android 10, ohne
+ * Berechtigung). Installiert wird von dort mit der Dateien-App. Bewusst KEINE Berechtigung
+ * REQUEST_INSTALL_PACKAGES: damit stuft Google Play Protect die App als schädlich ein (v0.19.1).
+ * Ergebnis: Dateiname im Ordner Download.
+ */
+suspend fun saveToDownloads(ctx: Context, file: File): Result<String> = withContext(Dispatchers.IO) {
     runCatching {
-        ctx.startActivity(
-            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "Dieses Android ist zu alt für den Download in der App" }
+        val resolver = ctx.contentResolver
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val name = file.name
+        // eigene ältere Kopie gleichen Namens entfernen (sonst entsteht "(1)")
+        runCatching { resolver.delete(collection, "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name)) }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(collection, values) ?: error("Datei konnte nicht angelegt werden")
+        try {
+            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                ?: error("Datei konnte nicht geschrieben werden")
+            resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw e
+        }
+        file.delete()
+        resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: name
     }
 }
 
-/** Startet die Installation der heruntergeladenen APK. false = ging nicht. */
-fun installApk(ctx: Context, file: File): Boolean = runCatching {
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-    ctx.startActivity(
-        Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    )
-}.isSuccess
+/** Öffnet die Downloads (Dateien-App), damit man die APK antippen kann. */
+fun openDownloads(ctx: Context) {
+    runCatching {
+        ctx.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
 
 /**
  * Nach dem Startbildschirm: zuerst "Was ist neu" (einmal nach jedem Update), danach der Hinweis
@@ -211,13 +234,13 @@ fun ChangelogDialog(title: String, entries: List<ChangelogEntry>, onClose: () ->
 private sealed interface DownloadState {
     data object Idle : DownloadState
     data class Running(val percent: Int) : DownloadState
-    data class Ready(val file: File) : DownloadState
+    data class Ready(val fileName: String) : DownloadState
     data class Failed(val message: String) : DownloadState
 }
 
 /**
- * Hinweis auf eine neue Version. "Herunterladen" lädt in der App (mit Fortschritt) und öffnet
- * danach die Installation. Fehlt die Erlaubnis zum Installieren, führt der Dialog dorthin.
+ * Hinweis auf eine neue Version. "Herunterladen" lädt in der App (mit Fortschritt) und legt die
+ * Datei in den Ordner Download; von dort installiert man sie mit einem Tippen.
  * Bei Fehlern bleibt der Weg über den Browser.
  */
 @Composable
@@ -225,23 +248,13 @@ fun UpdateDialog(u: LatestRelease, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<DownloadState>(DownloadState.Idle) }
-    var needPermission by remember { mutableStateOf(false) }
-
-    // Ohne Erlaubnis: einmal erklären, beim nächsten Tippen in die Android-Einstellung
-    fun tryInstall(file: File) {
-        if (!canInstall(ctx)) {
-            if (needPermission) openInstallPermission(ctx) else needPermission = true
-            return
-        }
-        needPermission = false
-        if (!installApk(ctx, file)) state = DownloadState.Failed("Die Installation ließ sich nicht öffnen.")
-    }
 
     fun start() {
         state = DownloadState.Running(0)
         scope.launch {
             downloadApk(ctx, u.version) { state = DownloadState.Running(it) }
-                .onSuccess { state = DownloadState.Ready(it); tryInstall(it) }
+                .mapCatching { saveToDownloads(ctx, it).getOrThrow() }
+                .onSuccess { state = DownloadState.Ready(it); openDownloads(ctx) }
                 .onFailure { state = DownloadState.Failed(it.message ?: "Unbekannter Fehler") }
         }
     }
@@ -271,10 +284,9 @@ fun UpdateDialog(u: LatestRelease, onClose: () -> Unit) {
                     }
                     is DownloadState.Ready -> {
                         Text(
-                            if (needPermission)
-                                "Heruntergeladen. Android muss der App einmalig erlauben, Updates zu installieren: " +
-                                    "\"Installieren\" tippen, in der Einstellung den Schalter einschalten, zurückkommen und nochmal \"Installieren\" tippen."
-                            else "Heruntergeladen. Im nächsten Fenster \"Installieren\" (bzw. \"Aktualisieren\") tippen.",
+                            "Heruntergeladen: \"${s.fileName}\" im Ordner Download.\n\n" +
+                                "Die Datei antippen und \"Installieren\" (bzw. \"Aktualisieren\") wählen. " +
+                                "Falls die Downloads nicht aufgehen: Dateien-App öffnen > Downloads.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -289,11 +301,10 @@ fun UpdateDialog(u: LatestRelease, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            when (val s = state) {
+            when (state) {
                 DownloadState.Idle -> TextButton(onClick = { start() }) { Text("Herunterladen") }
                 is DownloadState.Running -> {}
-                is DownloadState.Ready ->
-                    TextButton(onClick = { tryInstall(s.file) }) { Text("Installieren") }
+                is DownloadState.Ready -> TextButton(onClick = { openDownloads(ctx) }) { Text("Downloads öffnen") }
                 is DownloadState.Failed -> TextButton(onClick = { start() }) { Text("Nochmal") }
             }
         },
@@ -301,6 +312,7 @@ fun UpdateDialog(u: LatestRelease, onClose: () -> Unit) {
             when (state) {
                 is DownloadState.Running -> {}
                 is DownloadState.Failed -> TextButton(onClick = { openDownload(ctx); onClose() }) { Text("Im Browser") }
+                is DownloadState.Ready -> TextButton(onClick = onClose) { Text("Schließen") }
                 else -> TextButton(onClick = onClose) { Text("Später") }
             }
         }
