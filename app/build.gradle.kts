@@ -13,8 +13,8 @@ android {
         applicationId = "de.regatta.vereinsregatta"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.18"
+        versionCode = 21
+        versionName = "0.18.1"
     }
 
     // Release-Signatur nur, wenn der Schlüssel per Umgebung übergeben wird (GitHub Actions,

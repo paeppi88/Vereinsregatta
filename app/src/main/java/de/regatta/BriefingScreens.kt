@@ -49,8 +49,9 @@ fun BriefingTemplateScreen(vm: RegattaViewModel, onBack: () -> Unit) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { vm.ensureBriefingTemplate() }
     val items by vm.briefingTemplate.collectAsState(initial = emptyList())
-    var inPdf by remember { mutableStateOf(AppPrefs.briefingInPdf(ctx)) }
-    var remind by remember { mutableStateOf(AppPrefs.remindBriefing(ctx)) }
+    var enabled by remember { mutableStateOf(AppPrefs.briefingEnabled(ctx)) }
+    var inPdf by remember { mutableStateOf(AppPrefs.briefingInPdfSetting(ctx)) }
+    var remind by remember { mutableStateOf(AppPrefs.remindBriefingSetting(ctx)) }
     var editing by remember { mutableStateOf<BriefingTemplateItem?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<BriefingTemplateItem?>(null) }
@@ -79,11 +80,23 @@ fun BriefingTemplateScreen(vm: RegattaViewModel, onBack: () -> Unit) {
                                 "Spätere Änderungen hier ändern keine Regatta mehr.",
                             style = MaterialTheme.typography.bodySmall
                         )
-                        SwitchRow("Besprechung im Ergebnis-PDF und in Excel ausgeben", inPdf) {
-                            inPdf = it; AppPrefs.setBriefingInPdf(ctx, it)
+                        SwitchRow("Steuerleutebesprechung verwenden", enabled) {
+                            enabled = it; AppPrefs.setBriefingEnabled(ctx, it)
                         }
-                        SwitchRow("Vor dem ersten Start an offene Punkte erinnern", remind) {
-                            remind = it; AppPrefs.setRemindBriefing(ctx, it)
+                        if (enabled) {
+                            SwitchRow("Besprechung im Ergebnis-PDF und in Excel ausgeben", inPdf) {
+                                inPdf = it; AppPrefs.setBriefingInPdf(ctx, it)
+                            }
+                            SwitchRow("Vor dem ersten Start an offene Punkte erinnern", remind) {
+                                remind = it; AppPrefs.setRemindBriefing(ctx, it)
+                            }
+                        } else {
+                            Text(
+                                "Ausgeschaltet: keine Karte in der Meldeliste, keine Erinnerung vor dem Start, " +
+                                    "nichts im Export. Vorlage und abgehakte Besprechungen bleiben gespeichert.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

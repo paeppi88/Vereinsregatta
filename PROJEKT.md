@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose, Material 3, Room) zur Auswertung der Vereinsregatta
 und der Vereinsmeisterschaft. Offline-first, ein Gerät (Zeitnahme-Handy) schreibt.
-Aktueller Stand: **v0.18** (versionCode 20), Datenbank-Version **14**.
+Aktueller Stand: **v0.18.1** (versionCode 21), Datenbank-Version **14**.
 
 ## Für einen neuen Chat
 1. Code liegt auf GitHub: `paeppi88/vereinsregatta` (Repository an den Chat anhängen lassen).
@@ -77,7 +77,9 @@ Aktueller Stand: **v0.18** (versionCode 20), Datenbank-Version **14**.
   oder "Zur Besprechung". Einstellungen (in der Vorlage, global, AppPrefs): "Besprechung im
   Ergebnis-PDF/Excel" (Standard an; Tabelle nach der Gesamtwertung, nur abgehakte Punkte,
   offene als Hinweis; gilt auch für das PDF in der Mail) und "Erinnerung vor dem Start"
-  (Standard an). Startverfahren wählbar (5-4-1-0, 3-2-1-0, eigenes) ist für v0.19 geplant.
+  (Standard an). Hauptschalter "Steuerleutebesprechung verwenden" (Standard an; aus = keine
+  Karte, keine Erinnerung, kein Export; Daten bleiben). AppPrefs.briefingInPdf()/remindBriefing()
+  liefern den wirksamen Wert (Hauptschalter UND Einzelschalter). Startverfahren wählbar (5-4-1-0, 3-2-1-0, eigenes) ist für v0.19 geplant.
   Demo-Modus (☰ im Lauf): Vorlauf 6x schneller (5 min = 50 s), Hochzählen normal.
 - **Boot antippen im laufenden Lauf:** nur DNF/DNS/DSQ/RET (ohne Zeit werten). Zeiten werden
   ausschließlich über die gelbe Zeitkarte zugeordnet (Zeit antippen -> Boot wählen). DNC gibt es
@@ -163,6 +165,7 @@ Aktueller Stand: **v0.18** (versionCode 20), Datenbank-Version **14**.
 - v0.16: Boot-Dialog im Lauf nur noch DNF/DNS/DSQ/RET; Mail mit Ergebnis-PDF des Tages;
   App-Symbol im PDF ohne Vereinslogo; PDF-Format wählbar; Spaltenbreiten nach Inhalt.
   **Noch nicht auf dem Handy getestet.**
+- v0.18.1: Hauptschalter für die Besprechung.
 - v0.18: Steuerleutebesprechung (Vorlage, je Regatta, Erinnerung, PDF/Excel), Uhrstart 5:00-15:00.
   DB 14 (Tabellen BriefingTemplateItem, BriefingItem), beide in der Sicherung. **Noch nicht auf
   dem Handy getestet.**

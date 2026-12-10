@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +83,7 @@ import de.regatta.data.Regatta
 import java.time.LocalDate
 import java.util.UUID
 
-const val APP_VERSION = "0.18"
+const val APP_VERSION = "0.18.1"
 
 class MainActivity : ComponentActivity() {
     /** Wird bei jedem Zurückkehren in die App erhöht (Prüfung der Mail-Erinnerung). */
@@ -215,6 +216,7 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
                     doneAt != null -> "Abgeschlossen um ${formatTime(doneAt)} Uhr"
                     else -> "${briefing.size - openCount(briefing)} von ${briefing.size} abgehakt"
                 }
+                val ctx = LocalContext.current
                 BoatListScreen(
                     regatta = selected,
                     boats = boats,
@@ -224,7 +226,7 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
                     onBack = { selectedId = null },
                     onRaces = { showRaces = true },
                     onStandings = { showStandings = true },
-                    briefingStatus = briefingStatus,
+                    briefingStatus = if (AppPrefs.briefingEnabled(ctx)) briefingStatus else null,
                     onBriefing = { showBriefing = true },
                     onSave = { vm.saveBoat(it) },
                     onDelete = { vm.deleteBoat(it.id) }
@@ -511,7 +513,7 @@ fun BoatListScreen(
     onBack: () -> Unit,
     onRaces: () -> Unit,
     onStandings: () -> Unit,
-    briefingStatus: String,
+    briefingStatus: String?,
     onBriefing: () -> Unit,
     onSave: (Boat) -> Unit,
     onDelete: (Boat) -> Unit
@@ -542,7 +544,7 @@ fun BoatListScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                item {
+                if (briefingStatus != null) item {
                     Card(
                         Modifier.fillMaxWidth().clickable { onBriefing() },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
