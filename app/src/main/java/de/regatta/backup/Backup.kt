@@ -16,7 +16,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Base64
 
 /** Datenbank-Version. Wird auch in Database.kt (@Database) verwendet: nur hier erhöhen. */
-const val DB_VERSION = 14
+const val DB_VERSION = 15
 
 const val BACKUP_FORMAT = "vereinsregatta-sicherung"
 const val BACKUP_FORMAT_VERSION = 1
@@ -123,12 +123,13 @@ private fun Regatta.toMap() = linkedMapOf(
     "id" to id, "name" to name, "date" to date,
     "discardEnabled" to discardEnabled, "discardMinRaces" to discardMinRaces, "discardCount" to discardCount,
     "inChampionship" to inChampionship, "raceOfficer" to raceOfficer,
+    "staggeredStart" to staggeredStart,
     "deleted" to deleted, "updatedAt" to updatedAt
 )
 
 private fun Boat.toMap() = linkedMapOf(
     "id" to id, "regattaId" to regattaId, "helmName" to helmName, "crewName" to crewName,
-    "boatType" to boatType, "yardstick" to yardstick,
+    "boatType" to boatType, "yardstick" to yardstick, "startEarlier" to startEarlier,
     "deleted" to deleted, "updatedAt" to updatedAt
 )
 
@@ -136,6 +137,7 @@ private fun Race.toMap() = linkedMapOf(
     "id" to id, "regattaId" to regattaId, "number" to number,
     "pressedAtElapsed" to pressedAtElapsed, "pressedAtWall" to pressedAtWall,
     "prepSeconds" to prepSeconds, "closedAt" to closedAt, "demo" to demo, "manual" to manual,
+    "startGroups" to startGroups, "startCount" to startCount,
     "deleted" to deleted, "updatedAt" to updatedAt
 )
 
@@ -224,6 +226,7 @@ fun decodeBackup(text: String): BackupData {
                 discardCount = it.int("discardCount", 1),
                 inChampionship = it.bool("inChampionship", true),
                 raceOfficer = it.str("raceOfficer", ""),
+                staggeredStart = it.bool("staggeredStart", false),
                 deleted = it.bool("deleted", false),
                 updatedAt = it.long("updatedAt", now)
             )
@@ -232,6 +235,7 @@ fun decodeBackup(text: String): BackupData {
             Boat(
                 it.id(), it.req("regattaId"), it.str("helmName", ""), it.str("crewName", ""),
                 it.str("boatType", ""), it.double("yardstick", 100.0),
+                startEarlier = it.int("startEarlier", 0),
                 deleted = it.bool("deleted", false), updatedAt = it.long("updatedAt", now)
             )
         },
@@ -244,6 +248,8 @@ fun decodeBackup(text: String): BackupData {
                 closedAt = it.longOrNull("closedAt"),
                 demo = it.bool("demo", false),
                 manual = it.bool("manual", false),
+                startGroups = it.str("startGroups", ""),
+                startCount = it.int("startCount", 1),
                 deleted = it.bool("deleted", false),
                 updatedAt = it.long("updatedAt", now)
             )

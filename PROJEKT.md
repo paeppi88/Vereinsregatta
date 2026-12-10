@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose, Material 3, Room) zur Auswertung der Vereinsregatta
 und der Vereinsmeisterschaft. Offline-first, ein Gerät (Zeitnahme-Handy) schreibt.
-Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
+Aktueller Stand: **v0.19** (versionCode 23), Datenbank-Version **15**.
 
 ## Für einen neuen Chat
 1. Code liegt auf GitHub: `paeppi88/vereinsregatta` (Repository an den Chat anhängen lassen).
@@ -63,7 +63,26 @@ Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
   gesegelten Klasse, optional Vorschoter ohne Boot. Gäste der Meisterschaft werden weiterhin
   am Saisonende von Hand abgewählt (keine Automatik über die Mitgliederliste).
 - **Startsequenz:** Uhr ab 6:00 (Standard), einstellbar 5:00-15:00 (±10 s, ±1 min; 5:00 = Start
-  direkt mit dem 5-Minuten-Signal). Signale bei 5, 4, 1, 0 (immer "1x hupen").
+  direkt mit dem 5-Minuten-Signal). Signale bei 5, 4, 1, 0 (immer "1x hupen"). Nur EIN
+  Startverfahren (5-4-1-0); wählbare/verkürzte Verfahren (3-2-1-0, eigenes) sind verworfen.
+- **Versetzter Start** (v0.19, Logik timer/Stagger.kt, Oberfläche StaggerUi.kt): Schalter je
+  Regatta im ☰ der Meldeliste (Regatta.staggeredStart; aus = keine Auswahl, alles wie vorher).
+  An: bei jedem Boot "Hauptstart / 5 min früher / 10 min früher ..." (Boat.startEarlier, 0-5;
+  "abhaken" der früh startenden Boote). Beliebig viele Gruppen, fester Abstand 5 min: der Start
+  einer Gruppe ist das 5-Minuten-Signal der nächsten (Klassenflagge der nächsten hoch), danach
+  4 min P hoch, 1 min P runter, Start. Leere Zwischengruppen zählen im Takt mit.
+  **Gemeinsame Wertung**: Ergebnis = gesegelte Zeit ab dem Start der eigenen Gruppe, dann
+  Yardstick wie immer (Beispiel: Start 12:00 / Ziel 12:30 und Start 12:05 / Ziel 12:35 = beide
+  30:00). Zeitmarken (FinishStamp) zählen ab dem ERSTEN Start; beim Zuordnen wird der Versatz der
+  Gruppe abgezogen, RaceResult.finishMillis ist also immer die gesegelte Zeit (Wertung, Export,
+  Nachtragen unverändert). Zuordnen bietet nur Boote an, deren Start zu der Zeit schon war;
+  "Rückgängig" rechnet zurück auf die Uhr. Festlegung je Lauf: ☰ im Lauf > "Startgruppen für
+  diesen Lauf" (Race.startGroups, überschreibt die Meldung). Beim START wird der Plan aller
+  Boote in Race.startGroups + Race.startCount festgehalten; spätere Änderungen in der Meldeliste
+  ändern den Lauf nicht mehr. Nach dem Start (auch abgeschlossen) Knopf "Startgruppen" im Lauf:
+  Umteilen nur innerhalb der gegebenen Starts, eine genommene Zeit wird umgerechnet (nicht,
+  wenn sie vor dem neuen Start läge). Nach dem ersten Start zeigt der Lauf oben den Countdown
+  der nächsten Gruppe; große Hinweise für alle Signale. Demo-Modus: Abstand 50 s.
 - **Steuerleutebesprechung** (BriefingScreens.kt, Logik in briefing/Briefing.kt):
   Vereinsvorlage unter ☰ > Besprechung (Vorlage): Punkte mit Titel, Hinweis für Anfänger und
   Schalter "Wert eintragen"; verschiebbar (▲▼). Startvorlage beim allerersten Öffnen (11 Punkte:
@@ -79,7 +98,7 @@ Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
   offene als Hinweis; gilt auch für das PDF in der Mail) und "Erinnerung vor dem Start"
   (Standard an). Hauptschalter "Steuerleutebesprechung verwenden" (Standard an; aus = keine
   Karte, keine Erinnerung, kein Export; Daten bleiben). AppPrefs.briefingInPdf()/remindBriefing()
-  liefern den wirksamen Wert (Hauptschalter UND Einzelschalter). Startverfahren wählbar (5-4-1-0, 3-2-1-0, eigenes) ist für v0.19 geplant.
+  liefern den wirksamen Wert (Hauptschalter UND Einzelschalter).
   Demo-Modus (☰ im Lauf): Vorlauf 6x schneller (5 min = 50 s), Hochzählen normal.
 - **Boot antippen im laufenden Lauf:** nur DNF/DNS/DSQ/RET (ohne Zeit werten). Zeiten werden
   ausschließlich über die gelbe Zeitkarte zugeordnet (Zeit antippen -> Boot wählen). DNC gibt es
@@ -165,6 +184,9 @@ Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
 - v0.16: Boot-Dialog im Lauf nur noch DNF/DNS/DSQ/RET; Mail mit Ergebnis-PDF des Tages;
   App-Symbol im PDF ohne Vereinslogo; PDF-Format wählbar; Spaltenbreiten nach Inhalt.
   **Noch nicht auf dem Handy getestet.**
+- v0.19: Versetzter Start (Startgruppen im 5-Minuten-Takt, gemeinsame Wertung). DB 15
+  (Regatta.staggeredStart, Boat.startEarlier, Race.startGroups, Race.startCount).
+  **Noch nicht auf dem Handy getestet.**
 - v0.18.2: Update-Prüfung und Changelog. **Noch nicht auf dem Handy getestet.**
 - v0.18.1: Hauptschalter für die Besprechung.
 - v0.18: Steuerleutebesprechung (Vorlage, je Regatta, Erinnerung, PDF/Excel), Uhrstart 5:00-15:00.
@@ -215,11 +237,22 @@ Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
 1. v0.18 auf dem Handy prüfen (Besprechung: Vorlage, Regatta, Erinnerung, PDF; Uhrstart 5:00/15:00).
    v0.16/v0.17 auf dem Handy prüfen (Boot antippen im Lauf, Mail mit PDF, PDF hoch/quer,
    App-Symbol; Mitglieder anlegen/übernehmen, Melden mit Mitglied, Sicherung mit Mitgliedern).
-2. **v0.19 Startverfahren wählbar** (besprochen): Punkt "Startverfahren" der Besprechung wird
-   eine Auswahl, die die Zeitnahme übernimmt: 5-4-1-0 (Standard), 3-2-1-0, eigenes Verfahren
-   (Zeitpunkte frei, je Signal Flagge/hoch-runter/Hupe). Jeder Lauf speichert beim Start sein
-   Verfahren (laufende Uhr bleibt unverändert). Vorlauf vor dem ersten Signal passt sich an.
-   Details vor dem Bauen noch mit dem Nutzer klären.
+2. v0.19 auf dem Handy prüfen: Schalter, Einteilung, Uhr mit 2 und 3 Gruppen (Demo-Modus),
+   Zuordnen, Rückgängig, Umteilen nach dem Start, Wertung/PDF, Sicherung mit Gruppen.
+2a. **v0.20 Zweites Handy (besprochen)**: Person B steht neben A und stoppt z. B. eine Gruppe.
+   Lösung "QR-Start": Nur A drückt START. A zeigt im Lauf einen QR-Code ("Start war vor x ms" +
+   Lauf-ID/Nummer); B scannt ihn mit der App und hat dieselbe laufende Uhr (Genauigkeit etwa
+   0,1 s, unabhängig von der Handyuhr, offline, ohne Koppeln). Prüfen, ob auch die Meldungen per
+   QR passen, sonst als Datei. Ablauf: A legt Regatta/Meldungen/Gruppen an -> "Regatta
+   weitergeben" (nur diese Regatta) -> B liest sie ERGÄNZEND ein (nicht wie "Sicherung einlesen",
+   das alles ersetzt) -> beide nehmen Zeiten, B wählt "ich stoppe Gruppe x" -> B gibt zurück ->
+   A "Zusammenführen": neue Einträge übernehmen, bei gleichen IDs gilt updatedAt (neuer gewinnt),
+   Läufe über die Laufnummer abgleichen (nicht die ID), gleiches Boot im gleichen Lauf mit Zeit
+   auf beiden Handys = Auswahl anzeigen, Nachmeldungen auf B möglich (Doppel-Hinweis bei
+   gleichem Namen). Voraussetzungen sind da: UUIDs, updatedAt, Löschen nur markiert, Ergebnis =
+   gesegelte Zeit (v0.19). Verworfen: Start auf beiden Handys drücken (Reaktionszeit), nur
+   Handyuhrzeit (Abweichung unbekannt), Bluetooth/WLAN live (zu aufwendig, bricht "ein Gerät
+   schreibt"). Offen: ob das Ergebnis immer auf A entsteht oder beide zusammenführen dürfen.
 3. **Urkunden Vereinsmeisterschaft**: je Mitglied eine Seite (Gäste keine),
    Knopf "Urkunden" in der Meisterschaft. Design: Entwurf "D · Maritim mit Jolle" (blaues
    Wellenband oben mit Logo + Vereinsname + "Vereinsmeisterschaft JJJJ", "URKUNDE" in Barlow
@@ -229,9 +262,8 @@ Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
    #5F6770, 3 Bronze #8F5530, sonst Blau #1F6FB8. Braucht neu: Vereinsname, Ort, Datum der
    Siegerehrung, Bezeichnungen der Unterschriften (Einstellungen), Schriften als Assets (OFL),
    PdfLayout-Ops für Kreis/Pfad/gestrichelt. Entwürfe liegen als privates Design-Artefakt im Claude-Chat.
-4. Startgruppen (nur bei Bedarf): Variante "versetzter Start, gemeinsame Wertung" = mittlerer
-   Aufwand (Startgruppe je Meldung, Timer läuft bis zum letzten Start weiter, gesegelte Zeit ab
-   Start der eigenen Gruppe, Wertung unverändert). Getrennte Wertungen je Gruppe = deutlich größer.
+4. Startgruppen mit getrennten Wertungen je Gruppe (nur bei Bedarf, deutlich größer; v0.19 hat
+   die gemeinsame Wertung).
 5. Saison 2025 (4 Regatten) nachtragen, Gäste abwählen, mit den alten Unterlagen vergleichen.
    Danach eine Sicherung außerhalb des Handys ablegen.
 6. Datenschutz: "Gelöschte Einträge endgültig entfernen" (Löschen ist bisher nur Markierung,
@@ -243,6 +275,7 @@ Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
 ## Aufbau (app/src/main/java/de/regatta)
 - scoring/Scoring.kt      - Wertungslogik (rein, getestet)
 - timer/StartSequence.kt  - Startsequenz (rein, getestet)
+- timer/Stagger.kt        - Versetzter Start: Plan, Versatz, Signale, Countdown (rein, getestet)
 - timer/TimeInput.kt      - Eingabe gesegelter Zeiten beim Nachtragen (rein, getestet)
 - eval/Evaluation.kt      - Regattawertung über alle Läufe, Einzelergebnis je Lauf (rein, getestet)
 - eval/Championship.kt    - Vereinsmeisterschaft einer Saison (rein, getestet)
@@ -260,14 +293,14 @@ Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
 - backup/AutoBackup.kt    - Fingerabdruck, Aufräumen, Erinnerungszeitpunkt (rein, getestet)
 - backup/MailContent.kt   - Regatten/Betreff/Text der Mail-Sicherung (rein, getestet)
 - backup/AndroidAutoBackup.kt - Ordner-Sicherung, Mail, Wecker + Benachrichtigung (ReminderReceiver)
-- data/Database.kt        - Room-Entities, DAO, Migrationen 1->14
+- data/Database.kt        - Room-Entities, DAO, Migrationen 1->15
 - RegattaViewModel.kt     - alle Datenzugriffe
 - MainActivity.kt         - Navigation, Regattaliste (☰-Menü), Meldeliste, Melde-Dialog
 - RaceScreens.kt, StandingsScreen.kt, ChampionshipScreen.kt, BoatClassScreen.kt, MemberScreen.kt, BriefingScreens.kt,
-  SettingsScreen.kt, ExportMenu.kt, CrashLog.kt, Splash.kt, Theme.kt, BackupReminder.kt - Oberfläche
+  SettingsScreen.kt, StaggerUi.kt, ExportMenu.kt, CrashLog.kt, Splash.kt, Theme.kt, BackupReminder.kt - Oberfläche
 - res/mipmap-*            - App-Symbol (Vorder-/Hintergrund, mipmap-anydpi-v26/ic_launcher.xml)
 - res/xml/file_paths.xml  - FileProvider für Export (cache/export/)
-- Tests: app/src/test/java/de/regatta/... (scoring, eval, timer, boats, briefing, export, backup) - 91 Tests
+- Tests: app/src/test/java/de/regatta/... (scoring, eval, timer, boats, briefing, export, backup, update) - 106 Tests
 
 ## Regeln für die Entwicklung
 - Neue Spalten/Tabellen immer mit Migration (Database.kt) und DB_VERSION +1 (backup/Backup.kt);

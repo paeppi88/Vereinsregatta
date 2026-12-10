@@ -84,7 +84,7 @@ import de.regatta.data.Regatta
 import java.time.LocalDate
 import java.util.UUID
 
-const val APP_VERSION = "0.18.2"
+const val APP_VERSION = "0.19"
 
 class MainActivity : ComponentActivity() {
     /** Wird bei jedem Zurückkehren in die App erhöht (Prüfung der Mail-Erinnerung). */
@@ -231,7 +231,9 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
                     briefingStatus = if (AppPrefs.briefingEnabled(ctx)) briefingStatus else null,
                     onBriefing = { showBriefing = true },
                     onSave = { vm.saveBoat(it) },
-                    onDelete = { vm.deleteBoat(it.id) }
+                    onDelete = { vm.deleteBoat(it.id) },
+                    onStaggered = { vm.setStaggered(selected, it) },
+                    onEarlier = { b, e -> vm.setBoatEarlier(b, e) }
                 )
             }
         }
@@ -518,11 +520,17 @@ fun BoatListScreen(
     briefingStatus: String?,
     onBriefing: () -> Unit,
     onSave: (Boat) -> Unit,
-    onDelete: (Boat) -> Unit
+    onDelete: (Boat) -> Unit,
+    onStaggered: (Boolean) -> Unit = {},
+    onEarlier: (Boat, Int) -> Unit = { _, _ -> }
 ) {
     var editing by remember { mutableStateOf<Boat?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Boat?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val staggered = regatta.staggeredStart
+    // Vorschau der Einteilung (gilt für Läufe, die noch nicht gestartet sind)
+    val plan = de.regatta.timer.Stagger.plan(staggered, false, boats.associate { it.id to it.startEarlier }, "", 1)
 
     Scaffold(
         topBar = {
@@ -534,6 +542,15 @@ fun BoatListScreen(
                 actions = {
                     TextButton(onClick = onRaces) { Text("Läufe") }
                     TextButton(onClick = onStandings) { Text("Wertung") }
+                    Box {
+                        TextButton(onClick = { menuOpen = true }) { Text("☰", fontSize = 22.sp) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text((if (staggered) "✓ " else "") + "Versetzter Start (Startgruppen)") },
+                                onClick = { menuOpen = false; onStaggered(!staggered) }
+                            )
+                        }
+                    }
                 }
             )
         },
@@ -557,6 +574,24 @@ fun BoatListScreen(
                                 Text(briefingStatus, style = MaterialTheme.typography.bodyMedium)
                             }
                             Text("›", style = MaterialTheme.typography.headlineSmall)
+                        }
+                    }
+                }
+                if (staggered) item {
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Versetzter Start", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Bei jedem Boot festlegen, ob es früher startet. Der Start einer Gruppe ist " +
+                                    "das 5-Minuten-Signal der nächsten. Gilt für alle Läufe, im Lauf über ☰ änderbar.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            if (boats.isNotEmpty()) {
+                                Text(startGroupSummary(boats, plan), style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
@@ -585,6 +620,13 @@ fun BoatListScreen(
                                         "Achtung: Liste ${listed.year} sagt YS ${formatYs(listed.yardstick)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                if (staggered) {
+                                    EarlierPicker(
+                                        current = b.startEarlier,
+                                        maxOption = minOf(de.regatta.timer.Stagger.MAX_EARLIER, plan.count),
+                                        onPick = { onEarlier(b, it) }
                                     )
                                 }
                             }
