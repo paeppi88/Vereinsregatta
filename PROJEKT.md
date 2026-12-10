@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose, Material 3, Room) zur Auswertung der Vereinsregatta
 und der Vereinsmeisterschaft. Offline-first, ein Gerät (Zeitnahme-Handy) schreibt.
-Aktueller Stand: **v0.18.1** (versionCode 21), Datenbank-Version **14**.
+Aktueller Stand: **v0.18.2** (versionCode 22), Datenbank-Version **14**.
 
 ## Für einen neuen Chat
 1. Code liegt auf GitHub: `paeppi88/vereinsregatta` (Repository an den Chat anhängen lassen).
@@ -165,6 +165,7 @@ Aktueller Stand: **v0.18.1** (versionCode 21), Datenbank-Version **14**.
 - v0.16: Boot-Dialog im Lauf nur noch DNF/DNS/DSQ/RET; Mail mit Ergebnis-PDF des Tages;
   App-Symbol im PDF ohne Vereinslogo; PDF-Format wählbar; Spaltenbreiten nach Inhalt.
   **Noch nicht auf dem Handy getestet.**
+- v0.18.2: Update-Prüfung und Changelog. **Noch nicht auf dem Handy getestet.**
 - v0.18.1: Hauptschalter für die Besprechung.
 - v0.18: Steuerleutebesprechung (Vorlage, je Regatta, Erinnerung, PDF/Excel), Uhrstart 5:00-15:00.
   DB 14 (Tabellen BriefingTemplateItem, BriefingItem), beide in der Sicherung. **Noch nicht auf
@@ -179,6 +180,20 @@ Aktueller Stand: **v0.18.1** (versionCode 21), Datenbank-Version **14**.
   Keine Vereinsdaten ins Repository (Namen, Adressen, Ergebnisse liegen nur in App/Sicherungen).
 - Commits von Claude: Autor paeppi88 <40436536+paeppi88@users.noreply.github.com>, Claude als
   "Co-Authored-By"-Zeile in der Commit-Nachricht.
+
+## Changelog und Updates (ab v0.18.2)
+- **Bei jeder neuen Version:** versionName/versionCode (app/build.gradle.kts), APP_VERSION
+  (MainActivity.kt) UND einen Abschnitt "## <Version>" oben in app/src/main/assets/CHANGELOG.md
+  (kurze Punkte "- ...", für Nutzer verständlich). Ein Test (UpdatesTest) schlägt fehl, wenn
+  der Abschnitt fehlt.
+- Die App zeigt nach einem Update einmal "Neu in Version x" (alle Abschnitte seit der zuletzt
+  gesehenen Version; AppPrefs.lastSeenVersion). Neuinstallation: nur die aktuelle Version.
+- Update-Prüfung (update/UpdateUi.kt): beim Start höchstens einmal am Tag
+  api.github.com/repos/paeppi88/vereinsregatta/releases/latest; neuere Version -> Hinweis mit
+  Release-Notizen und Knopf "Herunterladen" (öffnet den festen APK-Link im Browser). Ohne Netz
+  nichts. Schalter + "Jetzt prüfen" + "Was ist neu?" unter ☰ > Einstellungen (Karte "Updates").
+  Dafür INTERNET-Berechtigung (einzige Netzwerknutzung der App).
+- Der Bau übernimmt den Changelog-Abschnitt der Version als Release-Notizen.
 
 ## Bau und Signatur (ab v0.17)
 - GitHub Actions (.github/workflows/build.yml): bei jedem Push auf main Tests

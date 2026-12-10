@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import de.regatta.backup.AutoBackupStore
 import de.regatta.boats.PastBoat
 import de.regatta.boats.crewSuggestions
+import de.regatta.update.StartupNotices
 import de.regatta.briefing.briefingDoneAt
 import de.regatta.briefing.formatTime
 import de.regatta.briefing.openCount
@@ -83,7 +84,7 @@ import de.regatta.data.Regatta
 import java.time.LocalDate
 import java.util.UUID
 
-const val APP_VERSION = "0.18.1"
+const val APP_VERSION = "0.18.2"
 
 class MainActivity : ComponentActivity() {
     /** Wird bei jedem Zurückkehren in die App erhöht (Prüfung der Mail-Erinnerung). */
@@ -120,7 +121,8 @@ class MainActivity : ComponentActivity() {
                     // Die App lädt schon im Hintergrund, der Startbildschirm liegt darüber
                     Box(Modifier.fillMaxSize()) {
                         RegattaApp()
-                        if (splash) SplashScreen { splash = false } else BackupReminder(resumeTick.intValue)
+                        if (splash) SplashScreen { splash = false }
+                        else StartupNotices { BackupReminder(resumeTick.intValue) }
                     }
                 }
             }

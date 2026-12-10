@@ -118,6 +118,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
             PdfFormatCard()
             SplashCard()
+            UpdateCard()
             AutoBackupCard()
             MailBackupCard()
             BackupCard(onLogoChanged = { version++ })
@@ -254,6 +255,63 @@ private fun SplashCard() {
             }
             Switch(checked = on, onCheckedChange = { on = it; AppPrefs.setShowSplash(ctx, it) })
         }
+    }
+}
+
+/** Update-Prüfung bei GitHub, "Jetzt prüfen" und das Changelog. */
+@Composable
+private fun UpdateCard() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(AppPrefs.updateCheck(ctx)) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf<de.regatta.update.LatestRelease?>(null) }
+    var showChangelog by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Updates", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Installiert: Version $APP_VERSION. Beim Start höchstens einmal am Tag bei GitHub " +
+                            "nach einer neuen Version suchen (braucht Internet, sonst passiert nichts).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Switch(checked = on, onCheckedChange = { on = it; AppPrefs.setUpdateCheck(ctx, it) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = !checking, onClick = {
+                    checking = true; status = null
+                    scope.launch {
+                        val latest = de.regatta.update.fetchLatestRelease()
+                        checking = false
+                        status = when {
+                            latest == null -> "Keine Verbindung zu GitHub."
+                            de.regatta.update.isNewer(latest.version, APP_VERSION) -> { found = latest; null }
+                            else -> "Du hast die neueste Version."
+                        }
+                        if (latest != null) AppPrefs.setLastUpdateCheck(ctx, System.currentTimeMillis())
+                    }
+                }) { Text(if (checking) "Suche …" else "Jetzt prüfen") }
+                OutlinedButton(onClick = { showChangelog = true }) { Text("Was ist neu?") }
+            }
+            status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+    found?.let { u ->
+        de.regatta.update.UpdateDialog(
+            u,
+            onDownload = { found = null; de.regatta.update.openDownload(ctx) },
+            onLater = { found = null }
+        )
+    }
+    if (showChangelog) {
+        de.regatta.update.ChangelogDialog(
+            "Änderungen",
+            de.regatta.update.loadChangelog(ctx).take(10)
+        ) { showChangelog = false }
     }
 }
 

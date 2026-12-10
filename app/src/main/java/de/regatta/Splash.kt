@@ -73,6 +73,26 @@ object AppPrefs {
         prefs(ctx).edit().putBoolean("briefingInPdf", value).apply()
     }
 
+    /** Beim Start (höchstens einmal am Tag) nach einer neuen Version suchen (Standard: ja). */
+    fun updateCheck(ctx: Context): Boolean = prefs(ctx).getBoolean("updateCheck", true)
+
+    fun setUpdateCheck(ctx: Context, value: Boolean) {
+        prefs(ctx).edit().putBoolean("updateCheck", value).apply()
+    }
+
+    fun lastUpdateCheck(ctx: Context): Long = prefs(ctx).getLong("lastUpdateCheck", 0L)
+
+    fun setLastUpdateCheck(ctx: Context, value: Long) {
+        prefs(ctx).edit().putLong("lastUpdateCheck", value).apply()
+    }
+
+    /** Version, deren Changelog zuletzt gezeigt wurde (null = noch nie). */
+    fun lastSeenVersion(ctx: Context): String? = prefs(ctx).getString("lastSeenVersion", null)
+
+    fun setLastSeenVersion(ctx: Context, value: String) {
+        prefs(ctx).edit().putString("lastSeenVersion", value).apply()
+    }
+
     /** Wirksam: vor dem ersten Start erinnern (nur wenn der Hauptschalter an ist). */
     fun remindBriefing(ctx: Context): Boolean = briefingEnabled(ctx) && remindBriefingSetting(ctx)
 

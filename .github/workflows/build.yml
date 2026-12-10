@@ -66,7 +66,9 @@ jobs:
         run: |
           cp "out/Vereinsregatta-$VERSION.apk" out/Vereinsregatta.apk
           TAG="v$VERSION"
-          NOTES="Automatisch gebaut aus ${GITHUB_SHA::7} (Build $GITHUB_RUN_NUMBER). Installieren: Vereinsregatta.apk antippen."
+          # Abschnitt "## <Version>" aus dem Changelog der App (wird auch im Update-Hinweis gezeigt)
+          NOTES=$(awk -v v="## $VERSION" '$0==v{f=1;next} /^## /{f=0} f' app/src/main/assets/CHANGELOG.md | sed '/^[[:space:]]*$/d')
+          [ -z "$NOTES" ] && NOTES="Automatisch gebaut aus ${GITHUB_SHA::7}."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "out/Vereinsregatta-$VERSION.apk" out/Vereinsregatta.apk --clobber
             gh release edit "$TAG" --notes "$NOTES"

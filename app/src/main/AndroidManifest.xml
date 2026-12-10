@@ -3,6 +3,8 @@
 
     <!-- Erinnerung am Regattatag: Sicherung per E-Mail -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Nur für die Update-Prüfung bei GitHub (siehe update/UpdateUi.kt) -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="true"
