@@ -13,8 +13,8 @@ android {
         applicationId = "de.regatta.vereinsregatta"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "0.19.2"
+        versionCode = 26
+        versionName = "0.20"
     }
 
     // Release-Signatur nur, wenn der Schlüssel per Umgebung übergeben wird (GitHub Actions,
@@ -56,6 +56,10 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+
+    // QR-Codes für die Weitergabe: erzeugen (zxing core) und scannen (Kamera)
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

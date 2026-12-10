@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Nur für die Update-Prüfung bei GitHub (siehe update/UpdateUi.kt) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- QR-Codes scannen (Weitergabe zwischen Handys). Fragt beim ersten Scannen. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="true"

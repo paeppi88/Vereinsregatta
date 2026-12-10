@@ -117,8 +117,7 @@ object BackupStore {
      * Vorher wird der bisherige Stand als "vor dem Einlesen" aufgehoben.
      */
     suspend fun restore(ctx: Context, data: BackupData) = withContext(Dispatchers.IO) {
-        val before = snapshot(ctx)
-        undoFile(ctx).apply { parentFile?.mkdirs() }.writeText(encodeBackup(before))
+        saveUndo(ctx)
 
         val db = AppDb.get(ctx)
         val dao = db.dao()
@@ -138,6 +137,11 @@ object BackupStore {
             dao.upsertBriefingItems(data.briefingItems)
         }
         LogoStore.writeBytes(ctx, data.logoPng)
+    }
+
+    /** Hebt den jetzigen Stand auf (Rückgängig nach Einlesen oder Übernehmen einer Weitergabe). */
+    internal suspend fun saveUndo(ctx: Context) = withContext(Dispatchers.IO) {
+        undoFile(ctx).apply { parentFile?.mkdirs() }.writeText(encodeBackup(snapshot(ctx)))
     }
 
     /** Zeitpunkt des Stands vor dem letzten Einlesen, null = nichts zum Rückgängigmachen. */

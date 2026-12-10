@@ -58,13 +58,18 @@ fun MemberScreen(vm: RegattaViewModel, onBack: () -> Unit) {
     var showAdd by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<Member?>(null) }
     var showImport by remember { mutableStateOf(false) }
+    var showSend by remember { mutableStateOf(false) }
+    val sendCtx = androidx.compose.ui.platform.LocalContext.current
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Mitglieder (${members.size})") },
                 navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
-                actions = { TextButton(onClick = { showImport = true }) { Text("Aus Meldungen") } }
+                actions = {
+                    TextButton(onClick = { showSend = true }) { Text("Weitergeben") }
+                    TextButton(onClick = { showImport = true }) { Text("Aus Meldungen") }
+                }
             )
         },
         floatingActionButton = {
@@ -173,6 +178,9 @@ fun MemberScreen(vm: RegattaViewModel, onBack: () -> Unit) {
             },
             dismissButton = if (nothing) null else ({ TextButton(onClick = { showImport = false }) { Text("Abbrechen") } })
         )
+    }
+    if (showSend) {
+        SendTransferFlow(load = { de.regatta.backup.TransferStore.members(sendCtx) }, onClose = { showSend = false })
     }
 }
 

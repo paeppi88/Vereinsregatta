@@ -96,14 +96,17 @@ fun formatBackupTime(millis: Long, zone: ZoneId = ZoneId.systemDefault()): Strin
 
 // ---------- Schreiben ----------
 
-fun encodeBackup(d: BackupData): String = Json.write(
-    linkedMapOf(
-        "format" to BACKUP_FORMAT,
+fun encodeBackup(d: BackupData): String = encodeData(BACKUP_FORMAT, d)
+
+/** Gemeinsames Format für Sicherung und Weitergabe (backup/Transfer.kt); extra = zusätzliche Kopffelder. */
+internal fun encodeData(format: String, d: BackupData, extra: Map<String, Any?> = emptyMap()): String = Json.write(
+    linkedMapOf<String, Any?>(
+        "format" to format,
         "formatVersion" to BACKUP_FORMAT_VERSION,
         "dbVersion" to d.dbVersion,
         "appVersion" to d.appVersion,
-        "createdAt" to d.createdAt,
-        "tables" to linkedMapOf(
+        "createdAt" to d.createdAt
+    ).apply { putAll(extra) }.apply { put("tables", linkedMapOf(
             "Regatta" to d.regattas.map { it.toMap() },
             "Boat" to d.boats.map { it.toMap() },
             "Race" to d.races.map { it.toMap() },
@@ -114,9 +117,9 @@ fun encodeBackup(d: BackupData): String = Json.write(
             "Member" to d.members.map { it.toMap() },
             "BriefingTemplateItem" to d.briefingTemplate.map { it.toMap() },
             "BriefingItem" to d.briefingItems.map { it.toMap() }
-        ),
-        "logoPng" to d.logoPng?.let { Base64.getEncoder().encodeToString(it) }
-    )
+        ))
+        put("logoPng", d.logoPng?.let { Base64.getEncoder().encodeToString(it) })
+    }
 )
 
 private fun Regatta.toMap() = linkedMapOf(
@@ -185,25 +188,32 @@ private fun BriefingItem.toMap() = linkedMapOf(
  * Liest eine Sicherungsdatei. Fehlende Felder (Sicherung einer älteren Version) bekommen
  * die Standardwerte der Datenbank. Wirft BackupException mit verständlicher Meldung.
  */
-fun decodeBackup(text: String): BackupData {
-    val parsed: Any? = try {
-        Json.parse(text.removePrefix("﻿"))
-    } catch (e: Json.ParseException) {
-        throw BackupException("Die Datei ist keine gültige Sicherungsdatei (${e.message}).")
-    }
-    val root = parsed as? Map<*, *> ?: throw BackupException("Die Datei ist keine Sicherungsdatei von Vereinsregatta.")
+fun decodeBackup(text: String): BackupData =
+    decodeData(text, BACKUP_FORMAT, "Sicherungsdatei", "Sicherung").first
 
-    if (root["format"] != BACKUP_FORMAT) throw BackupException("Die Datei ist keine Sicherungsdatei von Vereinsregatta.")
-    val o = Obj(root, "Sicherung")
+/**
+ * Liest Sicherung oder Weitergabe. kind = "Sicherungsdatei" bzw. "Weitergabe" (für Meldungen).
+ * Ergebnis: Daten und der Kopf (für zusätzliche Felder).
+ */
+internal fun decodeData(text: String, format: String, kind: String, label: String): Pair<BackupData, Map<*, *>> {
+    val parsed: Any? = try {
+        Json.parse(text.removePrefix("\ufeff"))
+    } catch (e: Json.ParseException) {
+        throw BackupException("Die Datei ist keine gültige $kind (${e.message}).")
+    }
+    val root = parsed as? Map<*, *> ?: throw BackupException("Die Datei ist keine $kind von Vereinsregatta.")
+
+    if (root["format"] != format) throw BackupException("Die Datei ist keine $kind von Vereinsregatta.")
+    val o = Obj(root, label)
     val formatVersion = o.int("formatVersion", 1)
     val dbVersion = o.int("dbVersion", 1)
     if (formatVersion > BACKUP_FORMAT_VERSION || dbVersion > DB_VERSION) {
         throw BackupException(
-            "Die Sicherung stammt von einer neueren App-Version (v${o.str("appVersion", "?")}). " +
+            "Die $label stammt von einer neueren App-Version (v${o.str("appVersion", "?")}). " +
                 "Bitte zuerst die App aktualisieren."
         )
     }
-    val tables = root["tables"] as? Map<*, *> ?: throw BackupException("Die Sicherung enthält keine Daten.")
+    val tables = root["tables"] as? Map<*, *> ?: throw BackupException("Die $label enthält keine Daten.")
     fun rows(name: String): List<Obj> {
         val l = tables[name] ?: return emptyList()
         if (l !is List<*>) throw BackupException("Tabelle $name ist beschädigt.")
@@ -214,7 +224,7 @@ fun decodeBackup(text: String): BackupData {
     val logo = (root["logoPng"] as? String)?.let {
         try { Base64.getDecoder().decode(it) } catch (e: IllegalArgumentException) { throw BackupException("Das Logo in der Sicherung ist beschädigt.") }
     }
-    return BackupData(
+    return Pair(BackupData(
         dbVersion = dbVersion,
         appVersion = o.str("appVersion", "?"),
         createdAt = o.long("createdAt", 0L),
@@ -309,7 +319,7 @@ fun decodeBackup(text: String): BackupData {
                 deleted = it.bool("deleted", false), updatedAt = it.long("updatedAt", now)
             )
         }
-    )
+    ), root)
 }
 
 /** Feldzugriff mit Standardwerten und klaren Fehlermeldungen. */
