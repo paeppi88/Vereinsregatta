@@ -27,6 +27,7 @@ import de.regatta.data.RaceResult
 import de.regatta.data.Regatta
 import de.regatta.scoring.Status
 import de.regatta.timer.StartSequence
+import de.regatta.timer.Stagger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -111,14 +112,57 @@ class RegattaViewModel(app: Application) : AndroidViewModel(app) {
         dao.deleteRace(id, System.currentTimeMillis())
     }
 
-    /** Zeitstempel werden sofort beim Tippen genommen, nicht erst nach dem Speichern. */
-    fun startRace(race: Race) {
+    /**
+     * Zeitstempel werden sofort beim Tippen genommen, nicht erst nach dem Speichern.
+     * Beim versetzten Start wird die Einteilung festgehalten (spätere Änderungen an den
+     * Meldungen ändern diesen Lauf nicht mehr).
+     */
+    fun startRace(race: Race, plan: Stagger.Plan) {
         val elapsed = SystemClock.elapsedRealtime()
         val wall = System.currentTimeMillis()
         viewModelScope.launch {
-            dao.upsertRace(race.copy(pressedAtElapsed = elapsed, pressedAtWall = wall, updatedAt = wall))
+            dao.upsertRace(
+                race.copy(
+                    pressedAtElapsed = elapsed, pressedAtWall = wall,
+                    startGroups = if (plan.staggered) Stagger.encode(plan.earlier) else race.startGroups,
+                    startCount = plan.count,
+                    updatedAt = wall
+                )
+            )
         }
     }
+
+    // ---------- Versetzter Start ----------
+
+    fun setStaggered(r: Regatta, on: Boolean) = updateRegatta(r.copy(staggeredStart = on))
+
+    /** Festlegung der Meldung (gilt für alle Läufe, die noch nicht gestartet sind). */
+    fun setBoatEarlier(boat: Boat, earlier: Int) =
+        saveBoat(boat.copy(startEarlier = earlier.coerceIn(0, Stagger.MAX_EARLIER)))
+
+    /**
+     * Startgruppe eines Boots nur für diesen Lauf. Vor dem Start ist das eine Festlegung für den
+     * Lauf. Nach dem Start (nur innerhalb der vorhandenen Starts) wird eine schon genommene Zeit
+     * auf den neuen Start umgerechnet; liegt sie vor dem neuen Start, passiert nichts.
+     */
+    fun setRaceEarlier(race: Race, plan: Stagger.Plan, boatId: String, earlier: Int, result: RaceResult?) =
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            if (race.pressedAtElapsed == null) {
+                val map = Stagger.decode(race.startGroups) + (boatId to earlier.coerceIn(0, Stagger.MAX_EARLIER))
+                dao.upsertRace(race.copy(startGroups = Stagger.encode(map), updatedAt = now))
+                return@launch
+            }
+            val e = earlier.coerceIn(0, plan.count - 1)
+            val t = result?.finishMillis
+            if (result != null && t != null && result.status == Status.FINISHED.name && !race.manual) {
+                val oldOff = plan.offsetMs(boatId, race.demo)
+                val newOff = Stagger.startIndex(e, plan.count) * Stagger.intervalMs(race.demo)
+                val moved = Stagger.moveSailed(t, oldOff, newOff) ?: return@launch
+                dao.upsertResult(result.copy(finishMillis = moved, updatedAt = now))
+            }
+            dao.upsertRace(race.copy(startGroups = Stagger.encode(plan.earlier + (boatId to e)), updatedAt = now))
+        }
 
     /** Setzt die Startuhr zurück und verwirft dabei alle Zeiten dieses Laufs. */
     fun resetRace(race: Race) = viewModelScope.launch {
@@ -162,10 +206,11 @@ class RegattaViewModel(app: Application) : AndroidViewModel(app) {
      * Macht ein Ergebnis rückgängig. Bei einem Zieleinlauf bleibt die Zeit als
      * Zeitmarke erhalten und kann einem anderen Boot zugeordnet werden.
      */
-    fun undoResult(result: RaceResult) = viewModelScope.launch {
+    fun undoResult(result: RaceResult, offsetMs: Long = 0L) = viewModelScope.launch {
         val t = result.finishMillis
         if (result.status == Status.FINISHED.name && t != null) {
-            dao.upsertStamp(FinishStamp(UUID.randomUUID().toString(), result.raceId, t))
+            // Ergebnis = gesegelte Zeit; die Zeitmarke zählt wieder ab dem ersten Start
+            dao.upsertStamp(FinishStamp(UUID.randomUUID().toString(), result.raceId, t + offsetMs))
         }
         dao.deleteResult(result.id, System.currentTimeMillis())
     }
@@ -184,9 +229,11 @@ class RegattaViewModel(app: Application) : AndroidViewModel(app) {
         dao.upsertStamp(FinishStamp(UUID.randomUUID().toString(), raceId, finishMillis))
     }
 
-    fun assignStamp(stamp: FinishStamp, boatId: String) = viewModelScope.launch {
+    /** offsetMs = Versatz des Starts dieses Boots (versetzter Start); gespeichert wird die gesegelte Zeit. */
+    fun assignStamp(stamp: FinishStamp, boatId: String, offsetMs: Long = 0L) = viewModelScope.launch {
+        val sailed = Stagger.sailedMillis(stamp.finishMillis, offsetMs) ?: return@launch
         dao.upsertResult(
-            RaceResult("${stamp.raceId}:$boatId", stamp.raceId, boatId, Status.FINISHED.name, stamp.finishMillis)
+            RaceResult("${stamp.raceId}:$boatId", stamp.raceId, boatId, Status.FINISHED.name, sailed)
         )
         dao.deleteStamp(stamp.id, System.currentTimeMillis())
     }

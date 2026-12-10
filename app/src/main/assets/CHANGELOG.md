@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.19
+- Versetzter Start: In der Meldeliste unter ☰ einschalten. Danach bei jedem Boot festlegen, ob es 5, 10 … Minuten früher startet (z. B. Kreuzer). Der Start einer Gruppe ist das 5-Minuten-Signal der nächsten.
+- Die Startuhr zeigt nach dem ersten Start den Countdown und die Signale der nächsten Gruppe an.
+- Gewertet wird gemeinsam: Jedes Boot bekommt die gesegelte Zeit ab dem Start seiner Gruppe, danach gilt wie immer Yardstick.
+- Startgruppen lassen sich je Lauf ändern (☰ im Lauf), nach dem Start auch noch mit automatischer Umrechnung der Zeit.
+
 ## 0.18.2
 - Die App prüft beim Start (höchstens einmal am Tag), ob es eine neue Version gibt, und bietet den Download an. Ohne Netz passiert nichts. Abschaltbar unter ☰ > Einstellungen.
 - Nach einem Update zeigt die App beim ersten Öffnen, was neu ist.

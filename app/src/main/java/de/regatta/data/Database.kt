@@ -26,6 +26,8 @@ data class Regatta(
     val discardCount: Int = 1,
     val inChampionship: Boolean = true,
     val raceOfficer: String = "",
+    /** Versetzter Start (v0.19): mehrere Startgruppen im 5-Minuten-Takt. */
+    val staggeredStart: Boolean = false,
     val deleted: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -70,6 +72,8 @@ data class Boat(
     val crewName: String = "",
     val boatType: String,
     val yardstick: Double,
+    /** Versetzter Start: um wie viele Starts früher als der Hauptstart (0 = Hauptstart). */
+    val startEarlier: Int = 0,
     val deleted: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -90,6 +94,13 @@ data class Race(
     val demo: Boolean = false,
     /** Nachgetragen: Zeiten von Hand eingegeben statt mit der Startuhr genommen. */
     val manual: Boolean = false,
+    /**
+     * Versetzter Start (timer/Stagger.kt): vor dem Start Festlegungen nur für diesen Lauf
+     * ("bootId=früher;..."), ab dem Start der beim Start gültige Plan aller Boote.
+     */
+    val startGroups: String = "",
+    /** Anzahl Starts, beim Start festgehalten (1 = ein gemeinsamer Start). */
+    val startCount: Int = 1,
     val deleted: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -502,6 +513,15 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
     }
 }
 
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `Regatta` ADD COLUMN `staggeredStart` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `Boat` ADD COLUMN `startEarlier` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `Race` ADD COLUMN `startGroups` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `Race` ADD COLUMN `startCount` INTEGER NOT NULL DEFAULT 1")
+    }
+}
+
 @Database(
     entities = [
         Regatta::class, Boat::class, Race::class, RaceResult::class, FinishStamp::class,
@@ -518,7 +538,7 @@ abstract class AppDb : RoomDatabase() {
         fun get(context: Context): AppDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, AppDb::class.java, "regatta.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15).build().also { instance = it }
         }
     }
 }

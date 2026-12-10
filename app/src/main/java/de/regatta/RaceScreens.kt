@@ -79,8 +79,8 @@ import de.regatta.scoring.correctedSeconds
 import de.regatta.scoring.scoreRace
 import de.regatta.timer.Phase
 import de.regatta.timer.SequenceState
-import de.regatta.timer.Signal
 import de.regatta.timer.StartSequence
+import de.regatta.timer.Stagger
 import de.regatta.timer.TimeInput
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -213,18 +213,25 @@ private fun phaseText(p: Phase, div: Int): String = when (p) {
 private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack: () -> Unit, onBriefing: () -> Unit) {
     val pe = r.pressedAtElapsed
     val pw = r.pressedAtWall
-    val seq: SequenceState? = if (pe != null && pw != null) {
-        StartSequence.state(
-            StartSequence.sinceMillis(pe, pw, nowElapsed, System.currentTimeMillis()),
-            StartSequence.prepMs(r.prepSeconds, r.demo),
-            r.demo
-        )
+    val since: Long? = if (pe != null && pw != null) {
+        StartSequence.sinceMillis(pe, pw, nowElapsed, System.currentTimeMillis())
     } else null
+    val prepMs = StartSequence.prepMs(r.prepSeconds, r.demo)
+    val seq: SequenceState? = since?.let { StartSequence.state(it, prepMs, r.demo) }
 
     val boats by remember(r.regattaId) { vm.boats(r.regattaId) }.collectAsState(initial = emptyList())
     val results by remember(r.id) { vm.results(r.id) }.collectAsState(initial = emptyList())
 
-    var dismissed by remember(pe) { mutableStateOf<Signal?>(null) }
+    // Versetzter Start: Einteilung dieses Laufs (ab dem Start festgehalten)
+    val regattas by vm.regattas.collectAsState(initial = emptyList())
+    val staggeredOn = regattas.firstOrNull { it.id == r.regattaId }?.staggeredStart == true
+    val plan = remember(boats, r, staggeredOn) {
+        Stagger.plan(staggeredOn, pe != null, boats.associate { it.id to it.startEarlier }, r.startGroups, r.startCount)
+    }
+    var showGroups by remember { mutableStateOf(false) }
+    val cue = since?.let { Stagger.cue(it, prepMs, r.demo, plan.count) }
+
+    var dismissed by remember(pe) { mutableStateOf<String?>(null) }
     var showReset by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val div = if (r.demo) StartSequence.DEMO_DIVISOR else 1
@@ -299,6 +306,12 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
                                     text = { Text("Ergebnisse nachtragen (ohne Uhr)") },
                                     onClick = { vm.setManual(r, true); menuOpen = false }
                                 )
+                                if (staggeredOn) {
+                                    DropdownMenuItem(
+                                        text = { Text("Startgruppen für diesen Lauf") },
+                                        onClick = { showGroups = true; menuOpen = false }
+                                    )
+                                }
                             }
                         }
                     }
@@ -306,11 +319,11 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
             }
 
             if (r.closedAt != null) {
-                ClosedBody(vm, r, boats, results)
+                ClosedBody(vm, r, boats, results, plan, onGroups = { showGroups = true })
             } else if (r.manual) {
                 ManualBody(vm, r, boats, results)
             } else if (seq != null && seq.phase == Phase.RUNNING) {
-                RunningBody(vm, r, seq, boats, results, onReset = { showReset = true })
+                RunningBody(vm, r, seq, boats, results, plan, onReset = { showReset = true }, onGroups = { showGroups = true })
             } else {
                 Spacer(Modifier.weight(1f))
 
@@ -359,16 +372,29 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
                         ) { Text("+1 min") }
                     }
                     Spacer(Modifier.height(24.dp))
+                    val first = if (plan.staggered) " (${Stagger.startName(0)})" else ""
                     Text(
                         "$prepText  Uhr startet\n" +
-                            "${clkMs(300_000L / div)}  Klassenflagge hoch, 1x hupen\n" +
+                            "${clkMs(300_000L / div)}  Klassenflagge$first hoch, 1x hupen\n" +
                             "${clkMs(240_000L / div)}  P-Flagge hoch, 1x hupen\n" +
                             "${clkMs(60_000L / div)}  P-Flagge runter, 1x hupen\n" +
-                            "0:00  Klassenflagge runter, Start, 1x hupen",
+                            "0:00  Klassenflagge runter, Start$first, 1x hupen" +
+                            Stagger.scheduleLines(plan.count, r.demo).joinToString("") { "\n$it" },
                         color = fg,
-                        fontSize = 17.sp,
-                        lineHeight = 26.sp
+                        fontSize = if (plan.staggered) 14.sp else 17.sp,
+                        lineHeight = if (plan.staggered) 20.sp else 26.sp
                     )
+                    if (staggeredOn) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (plan.staggered) startGroupSummary(boats, plan)
+                            else "Versetzter Start ist an, aber alle Boote starten gemeinsam.",
+                            color = fg,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.clickable { showGroups = true }
+                        )
+                    }
                 } else {
                     Text(if (r.demo) "bis zum Start (DEMO)" else "bis zum Start", color = fg, fontSize = 20.sp)
                     Text(
@@ -392,7 +418,7 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
 
                 if (seq == null) {
                     Button(
-                        onClick = { if (reminder == null) vm.startRace(r) else askBriefing = reminder },
+                        onClick = { if (reminder == null) vm.startRace(r, plan) else askBriefing = reminder },
                         modifier = Modifier.fillMaxWidth().height(80.dp)
                     ) { Text("START (Uhr ab $prepLabel)", fontSize = 22.sp) }
                     Spacer(Modifier.height(8.dp))
@@ -411,11 +437,10 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
             }
         }
 
-        // Großer Hinweis bei 5, 4, 1 und 0 (antippen blendet ihn früher aus)
-        val signal = seq?.signal
-        if (seq != null && signal != null && dismissed != signal && r.closedAt == null) {
+        // Großer Hinweis bei jedem Signal (antippen blendet ihn früher aus)
+        if (seq != null && cue != null && dismissed != cue.key && r.closedAt == null) {
             Box(
-                Modifier.fillMaxSize().background(bg).clickable { dismissed = signal },
+                Modifier.fillMaxSize().background(bg).clickable { dismissed = cue.key },
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -426,41 +451,54 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val isStart = signal == Signal.START
+                    val isStart = cue.big == "START"
+                    val several = cue.lines.size > 1
                     Text(
-                        signal.big,
+                        cue.big,
                         color = Color.White,
                         fontSize = if (isStart) 88.sp else 160.sp,
                         lineHeight = if (isStart) 100.sp else 176.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    if (signal.unit.isNotEmpty()) {
+                    if (cue.unit.isNotEmpty()) {
                         Text(
-                            signal.unit,
+                            cue.unit,
                             color = Color.White,
                             fontSize = 32.sp,
                             lineHeight = 40.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        signal.flag,
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        lineHeight = 38.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        signal.move,
-                        color = Color.White,
-                        fontSize = 60.sp,
-                        lineHeight = 70.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
+                    cue.lines.forEach { line ->
+                        Spacer(Modifier.height(if (several) 16.dp else 24.dp))
+                        if (line.group != null && (several || cue.unit != line.group)) {
+                            Text(
+                                line.group,
+                                color = Color.White,
+                                fontSize = 22.sp,
+                                lineHeight = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Text(
+                            line.flag,
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            lineHeight = 38.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            line.move,
+                            color = Color.White,
+                            fontSize = if (several) 44.sp else 60.sp,
+                            lineHeight = if (several) 52.sp else 70.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
-                    Text(signal.horn, color = Color.White, fontSize = 28.sp, lineHeight = 36.sp)
+                    Text(cue.horn, color = Color.White, fontSize = 28.sp, lineHeight = 36.sp)
                     Spacer(Modifier.height(24.dp))
                     Text(
                         seq.text,
@@ -472,6 +510,27 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
                 }
             }
         }
+    }
+
+    if (showGroups) {
+        val started = pe != null
+        val byBoat = results.associateBy { it.boatId }
+        RaceStartGroupsDialog(
+            boats = boats,
+            plan = plan,
+            started = started,
+            allowed = { b, e ->
+                val res = byBoat[b.id]
+                val t = res?.finishMillis
+                !started || r.manual || res == null || res.status != Status.FINISHED.name || t == null ||
+                    Stagger.moveSailed(
+                        t, plan.offsetMs(b.id, r.demo),
+                        Stagger.startIndex(e, plan.count) * Stagger.intervalMs(r.demo)
+                    ) != null
+            },
+            onPick = { b, e -> vm.setRaceEarlier(r, plan, b.id, e, byBoat[b.id]) },
+            onDismiss = { showGroups = false }
+        )
     }
 
     askBriefing?.let { rem ->
@@ -489,7 +548,7 @@ private fun RaceContent(vm: RegattaViewModel, r: Race, nowElapsed: Long, onBack:
                 )
             },
             confirmButton = {
-                TextButton(onClick = { askBriefing = null; vm.startRace(r) }) { Text("Trotzdem starten") }
+                TextButton(onClick = { askBriefing = null; vm.startRace(r, plan) }) { Text("Trotzdem starten") }
             },
             dismissButton = {
                 TextButton(onClick = { askBriefing = null; onBriefing() }) { Text("Zur Besprechung") }
@@ -537,7 +596,8 @@ private data class BoatRow(
     val correctedSec: Long?,
     val rawMillis: Long?,       // gesegelte Zeit ohne Korrektur
     val adjustMillis: Long,     // Zuschlag (+) oder Abzug (-)
-    val note: String
+    val note: String,
+    val start: String = ""      // versetzter Start: "1. Start" usw., sonst leer
 )
 
 /**
@@ -545,7 +605,7 @@ private data class BoatRow(
  * (status = null) und zählen hier vorläufig als DNC. Ein Zuschlag wird auf die gesegelte
  * Zeit gerechnet, danach folgt die Umrechnung nach Yardstick.
  */
-private fun buildRows(boats: List<Boat>, results: List<RaceResult>): List<BoatRow> {
+private fun buildRows(boats: List<Boat>, results: List<RaceResult>, plan: Stagger.Plan? = null): List<BoatRow> {
     val byBoat = results.associateBy { it.boatId }
     val parsed = boats.map { b ->
         val res = byBoat[b.id]
@@ -570,7 +630,8 @@ private fun buildRows(boats: List<Boat>, results: List<RaceResult>): List<BoatRo
             correctedSec = if (st == Status.FINISHED) correctedSeconds(entries[i]) else null,
             rawMillis = res?.finishMillis,
             adjustMillis = res?.adjustMillis ?: 0L,
-            note = res?.note ?: ""
+            note = res?.note ?: "",
+            start = if (plan != null && plan.staggered) Stagger.startName(plan.indexOf(b.id)) else ""
         )
     }
     fun group(r: BoatRow) = when (r.status) {
@@ -596,7 +657,9 @@ private fun ColumnScope.RunningBody(
     seq: SequenceState,
     boats: List<Boat>,
     results: List<RaceResult>,
-    onReset: () -> Unit
+    plan: Stagger.Plan,
+    onReset: () -> Unit,
+    onGroups: () -> Unit
 ) {
     val pe = r.pressedAtElapsed
     val pw = r.pressedAtWall
@@ -611,12 +674,12 @@ private fun ColumnScope.RunningBody(
     var showClose by remember { mutableStateOf(false) }
     var promptDismissed by remember { mutableStateOf(false) }
 
-    val rows = remember(boats, results) { buildRows(boats, results) }
+    val rows = remember(boats, results, plan) { buildRows(boats, results, plan) }
     val openRows = rows.filter { it.status == null }
     val allDone = boats.isNotEmpty() && openRows.isEmpty() && stamps.isEmpty()
     LaunchedEffect(allDone) { if (!allDone) promptDismissed = false }
 
-    Text("seit dem Start", color = Color.White, fontSize = 16.sp)
+    Text(if (plan.staggered) "seit dem ${Stagger.startName(0)}" else "seit dem Start", color = Color.White, fontSize = 16.sp)
     Text(
         seq.text,
         color = Color.White,
@@ -624,7 +687,45 @@ private fun ColumnScope.RunningBody(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold
     )
-    Spacer(Modifier.height(8.dp))
+    // Versetzter Start: Countdown der nächsten Gruppe
+    if (plan.staggered && pe != null && pw != null) {
+        val sinceFirst = StartSequence.sinceMillis(pe, pw, android.os.SystemClock.elapsedRealtime(), System.currentTimeMillis()) -
+            StartSequence.prepMs(r.prepSeconds, r.demo)
+        val next = Stagger.followUp(sinceFirst, plan.count, r.demo)
+        if (next != null) {
+            val div = if (r.demo) StartSequence.DEMO_DIVISOR else 1
+            val name = Stagger.startName(next.index)
+            Card(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = phaseColor(next.phase) ?: Color.DarkGray, contentColor = Color.White
+                )
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("$name in", fontSize = 14.sp)
+                        Text(
+                            when (next.phase) {
+                                Phase.CLASS_FLAG_UP -> "Klassenflagge oben · bei ${clkMs(240_000L / div)}: P-Flagge hoch"
+                                Phase.P_FLAG_UP -> "P-Flagge oben · bei ${clkMs(60_000L / div)}: P-Flagge runter"
+                                else -> "bei 0:00: Klassenflagge runter, Start"
+                            },
+                            fontSize = 13.sp
+                        )
+                    }
+                    Text(next.text, fontSize = 36.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        TextButton(onClick = onGroups, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
+            Text("Startgruppen (${plan.count} Starts)")
+        }
+    } else {
+        Spacer(Modifier.height(8.dp))
+    }
 
     // Zeitmarken ohne Boot
     if (stamps.isNotEmpty()) {
@@ -654,7 +755,7 @@ private fun ColumnScope.RunningBody(
                 BoatRowCard(
                     row = row,
                     onSelect = { boatAction = row.boat },
-                    onUndo = { row.result?.let { vm.undoResult(it) } },
+                    onUndo = { row.result?.let { vm.undoResult(it, plan.offsetMs(row.boat.id, r.demo)) } },
                     onAdjust = { adjusting = row }
                 )
             }
@@ -707,11 +808,28 @@ private fun ColumnScope.RunningBody(
                     if (openRows.isEmpty()) {
                         Text("Alle Boote haben schon ein Ergebnis. Tippe bei dem Boot, das du ändern willst, auf \"Rückgängig\".")
                     }
-                    openRows.forEach { row ->
+                    // Beim versetzten Start nur Boote, deren Gruppe zu dieser Zeit schon gestartet war
+                    val possible = openRows.filter {
+                        Stagger.sailedMillis(st.finishMillis, plan.offsetMs(it.boat.id, r.demo)) != null
+                    }
+                    if (possible.size < openRows.size) {
+                        Text(
+                            "${openRows.size - possible.size} Boot(e) fehlen hier, weil ihr Start zu dieser Zeit noch nicht war.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    possible.forEach { row ->
+                        val off = plan.offsetMs(row.boat.id, r.demo)
                         OutlinedButton(
-                            onClick = { vm.assignStamp(st, row.boat.id); assigningStamp = null },
+                            onClick = { vm.assignStamp(st, row.boat.id, off); assigningStamp = null },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("${row.boat.helmName}  (${row.boat.boatType})") }
+                        ) {
+                            Text(
+                                "${row.boat.helmName}  (${row.boat.boatType})" +
+                                    if (plan.staggered) "\n${row.start} · gesegelt " +
+                                        StartSequence.formatClock((st.finishMillis - off) / 1000) else ""
+                            )
+                        }
                     }
                 }
             },
@@ -1082,8 +1200,15 @@ private fun StampCard(st: FinishStamp, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.ClosedBody(vm: RegattaViewModel, r: Race, boats: List<Boat>, results: List<RaceResult>) {
-    val rows = remember(boats, results) { buildRows(boats, results) }
+private fun ColumnScope.ClosedBody(
+    vm: RegattaViewModel,
+    r: Race,
+    boats: List<Boat>,
+    results: List<RaceResult>,
+    plan: Stagger.Plan,
+    onGroups: () -> Unit
+) {
+    val rows = remember(boats, results, plan) { buildRows(boats, results, if (r.manual) null else plan) }
     var adjusting by remember { mutableStateOf<BoatRow?>(null) }
 
     Spacer(Modifier.height(8.dp))
@@ -1094,7 +1219,13 @@ private fun ColumnScope.ClosedBody(vm: RegattaViewModel, r: Race, boats: List<Bo
         lineHeight = 34.sp,
         fontWeight = FontWeight.Bold
     )
-    Spacer(Modifier.height(12.dp))
+    if (plan.staggered && !r.manual) {
+        TextButton(onClick = onGroups, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
+            Text("Startgruppen (${plan.count} Starts)")
+        }
+    } else {
+        Spacer(Modifier.height(12.dp))
+    }
     LazyColumn(
         Modifier.weight(1f).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1171,7 +1302,10 @@ private fun BoatRowCard(
         )
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).fillMaxWidth()) {
-            Text(row.boat.helmName, style = MaterialTheme.typography.titleMedium)
+            Text(
+                row.boat.helmName + if (row.start.isNotEmpty()) "  ·  ${row.start}" else "",
+                style = MaterialTheme.typography.titleMedium
+            )
             Text(detail, style = MaterialTheme.typography.bodyMedium)
             if (finished && row.note.isNotBlank()) {
                 Text("Grund: ${row.note}", style = MaterialTheme.typography.bodyMedium)

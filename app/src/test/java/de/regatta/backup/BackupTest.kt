@@ -28,16 +28,16 @@ class BackupTest {
         appVersion = "0.13",
         createdAt = 1_764_358_860_000L,
         regattas = listOf(
-            Regatta("r1", "Herbstpokal \"Süd\"", "2025-09-19", discardEnabled = true, raceOfficer = "Mike / Werner", updatedAt = 5L),
+            Regatta("r1", "Herbstpokal \"Süd\"", "2025-09-19", discardEnabled = true, raceOfficer = "Mike / Werner", staggeredStart = true, updatedAt = 5L),
             Regatta("r2", "Gelöschte", "2026-05-01", deleted = true, updatedAt = 6L)
         ),
         boats = listOf(
-            Boat("b1", "r1", "Anna Meyer", "Jonas\nMeyer", "Snipe", 110.0, updatedAt = 7L),
+            Boat("b1", "r1", "Anna Meyer", "Jonas\nMeyer", "Snipe", 110.0, startEarlier = 2, updatedAt = 7L),
             Boat("b2", "r1", "Bernd Huber", "", "Aquila Kiel", 111.5, deleted = true, updatedAt = 8L),
             Boat("b3", "r2", "Carla", "", "Finn", 110.0, updatedAt = 9L)
         ),
         races = listOf(
-            Race("ra1", "r1", 1, pressedAtElapsed = 123L, pressedAtWall = 456L, closedAt = 789L, updatedAt = 10L),
+            Race("ra1", "r1", 1, pressedAtElapsed = 123L, pressedAtWall = 456L, closedAt = 789L, startGroups = "b1=2;b2=0", startCount = 3, updatedAt = 10L),
             Race("ra2", "r1", 2, manual = true, closedAt = 1L, prepSeconds = 310, updatedAt = 11L)
         ),
         results = listOf(
@@ -137,6 +137,10 @@ class BackupTest {
         assertEquals("", d.regattas.single().raceOfficer)
         assertEquals(true, d.regattas.single().inChampionship)
         assertEquals(false, d.races.single().manual)
+        assertEquals(false, d.regattas.single().staggeredStart)
+        assertEquals(0, d.boats.single().startEarlier)
+        assertEquals("", d.races.single().startGroups)
+        assertEquals(1, d.races.single().startCount)
         assertEquals(360, d.races.single().prepSeconds)
         assertEquals("", d.championshipSettings.single().guestKeys)
         assertEquals(110.0, d.boats.single().yardstick)
