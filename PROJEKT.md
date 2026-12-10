@@ -1,8 +1,9 @@
 # Vereinsregatta - Projektnotiz
 
 Android-App (Kotlin, Jetpack Compose, Material 3, Room) zur Auswertung der Vereinsregatta
-und der Vereinsmeisterschaft. Offline-first, ein Gerät (Zeitnahme-Handy) schreibt.
-Aktueller Stand: **v0.19.2** (versionCode 25), Datenbank-Version **15**.
+und der Vereinsmeisterschaft. Offline-first. Je Regatta schreibt normalerweise ein Gerät; Regatten, Mitglieder und Bootsliste
+lassen sich zwischen Handys weitergeben und zusammenführen (v0.20, kein Haupt-Handy).
+Aktueller Stand: **v0.20** (versionCode 26), Datenbank-Version **15**.
 
 ## Für einen neuen Chat
 1. Code liegt auf GitHub: `paeppi88/vereinsregatta` (Repository an den Chat anhängen lassen).
@@ -65,6 +66,22 @@ Aktueller Stand: **v0.19.2** (versionCode 25), Datenbank-Version **15**.
 - **Startsequenz:** Uhr ab 6:00 (Standard), einstellbar 5:00-15:00 (±10 s, ±1 min; 5:00 = Start
   direkt mit dem 5-Minuten-Signal). Signale bei 5, 4, 1, 0 (immer "1x hupen"). Nur EIN
   Startverfahren (5-4-1-0); wählbare/verkürzte Verfahren (3-2-1-0, eigenes) sind verworfen.
+- **Weitergabe zwischen Handys** (v0.20, Logik backup/Transfer.kt, Gerät backup/AndroidTransfer.kt,
+  Oberfläche TransferUi.kt). Kein Haupt-Handy: jeder gibt jedem. Inhalte: eine Regatta (Meldeliste
+  > ☰ > "Regatta weitergeben"), Mitgliederliste (Mitglieder > "Weitergeben"), Bootsliste eines
+  Jahres (Bootsklassen > "Weitergeben"). Empfangen: Startseite ☰ > "Empfangen (QR-Code / Datei)".
+  Datei = Format "vereinsregatta-weitergabe" (wie die Sicherung, mit "kind"/"title"/"year", nur
+  die Zeilen der Regatta inkl. gelöschter, ohne Logo). QR: Tabellen als Spalten+Zeilen, ohne
+  Ergebnis-ID (= laufId:bootId), kompakt, Deflate, Base45 (Alphanumerik-Modus), Teile
+  "VR1:<Sitzung>:<i>/<n>:..." à 1100 Byte, höchstens 8 Codes (sonst nur Datei), Anzeige im Wechsel
+  alle 1,2 s, Scanner sammelt in beliebiger Reihenfolge. Größe: 12 Boote/3 Läufe = 2 Codes,
+  30 Boote/5 Läufe = 5 Codes. **Zusammenführen** statt Ersetzen: Regatta über die IDs, gleiche ID
+  -> neueres updatedAt gewinnt; Lauf mit gleicher Nummer, aber anderer ID -> nächste freie Nummer
+  (Hinweis); hier gelöschte Regatta wird wiederhergestellt. Mitglieder und Bootsliste über den
+  Namen (nameKey), neue kommen dazu, Abweichungen (Klasse bzw. YS) nur mit Haken; die Bootsliste
+  ändert dabei KEINE Meldungen. Vor jedem Übernehmen wird der Stand für "Rückgängig" aufgehoben
+  (gleiche Datei wie beim Einlesen einer Sicherung). Die Meisterschaft ordnet Steuerleute über den
+  Namen zu, übernommene Regatten zählen also ohne weiteres mit.
 - **Versetzter Start** (v0.19, Logik timer/Stagger.kt, Oberfläche StaggerUi.kt): Schalter je
   Regatta im ☰ der Meldeliste (Regatta.staggeredStart; aus = keine Auswahl, alles wie vorher).
   An: bei jedem Boot "Hauptstart / 5 min früher / 10 min früher ..." (Boat.startEarlier, 0-5;
@@ -184,6 +201,9 @@ Aktueller Stand: **v0.19.2** (versionCode 25), Datenbank-Version **15**.
 - v0.16: Boot-Dialog im Lauf nur noch DNF/DNS/DSQ/RET; Mail mit Ergebnis-PDF des Tages;
   App-Symbol im PDF ohne Vereinslogo; PDF-Format wählbar; Spaltenbreiten nach Inhalt.
   **Noch nicht auf dem Handy getestet.**
+- v0.20: Weitergabe zwischen Handys (Regatta, Mitglieder, Bootsliste) per QR-Code oder Datei,
+  Empfangen mit Zusammenführen. ZXing (core + android-embedded), Kamera-Berechtigung.
+  **Noch nicht auf dem Handy getestet.**
 - v0.19.2: REQUEST_INSTALL_PACKAGES wieder entfernt: Google Play Protect hat v0.19.1 deswegen als
   "Schädliche App" blockiert (App aus Fremdquelle + Installationsrecht = Malware-Muster).
   **Nie wieder diese Berechtigung (oder andere sensible wie SMS, Bedienungshilfen) einbauen.**
@@ -197,7 +217,7 @@ Aktueller Stand: **v0.19.2** (versionCode 25), Datenbank-Version **15**.
   v0.19 selbst muss noch einmal von Hand über die Release-Seite installiert werden.
 - v0.19: Versetzter Start (Startgruppen im 5-Minuten-Takt, gemeinsame Wertung). DB 15
   (Regatta.staggeredStart, Boat.startEarlier, Race.startGroups, Race.startCount).
-  **Noch nicht auf dem Handy getestet.**
+  Auf dem Handy getestet: läuft.
 - v0.18.2: Update-Prüfung und Changelog. **Noch nicht auf dem Handy getestet.**
 - v0.18.1: Hauptschalter für die Besprechung.
 - v0.18: Steuerleutebesprechung (Vorlage, je Regatta, Erinnerung, PDF/Excel), Uhrstart 5:00-15:00.
@@ -248,22 +268,19 @@ Aktueller Stand: **v0.19.2** (versionCode 25), Datenbank-Version **15**.
 1. v0.18 auf dem Handy prüfen (Besprechung: Vorlage, Regatta, Erinnerung, PDF; Uhrstart 5:00/15:00).
    v0.16/v0.17 auf dem Handy prüfen (Boot antippen im Lauf, Mail mit PDF, PDF hoch/quer,
    App-Symbol; Mitglieder anlegen/übernehmen, Melden mit Mitglied, Sicherung mit Mitgliedern).
-2. v0.19 auf dem Handy prüfen: Schalter, Einteilung, Uhr mit 2 und 3 Gruppen (Demo-Modus),
-   Zuordnen, Rückgängig, Umteilen nach dem Start, Wertung/PDF, Sicherung mit Gruppen.
-2a. **v0.20 Zweites Handy (besprochen)**: Person B steht neben A und stoppt z. B. eine Gruppe.
+2. v0.20 auf dem Handy prüfen: Regatta/Mitglieder/Bootsliste per QR (1 und mehrere Codes) und per
+   WhatsApp-Datei, erneutes Übernehmen (nichts doppelt), Rückgängig, Meisterschaft mit übernommener Regatta.
+2a. **v0.21 Zweites Handy live (besprochen)**: Person B steht neben A und stoppt z. B. eine Gruppe.
    Lösung "QR-Start": Nur A drückt START. A zeigt im Lauf einen QR-Code ("Start war vor x ms" +
    Lauf-ID/Nummer); B scannt ihn mit der App und hat dieselbe laufende Uhr (Genauigkeit etwa
    0,1 s, unabhängig von der Handyuhr, offline, ohne Koppeln). Prüfen, ob auch die Meldungen per
-   QR passen, sonst als Datei. Ablauf: A legt Regatta/Meldungen/Gruppen an -> "Regatta
-   weitergeben" (nur diese Regatta) -> B liest sie ERGÄNZEND ein (nicht wie "Sicherung einlesen",
-   das alles ersetzt) -> beide nehmen Zeiten, B wählt "ich stoppe Gruppe x" -> B gibt zurück ->
-   A "Zusammenführen": neue Einträge übernehmen, bei gleichen IDs gilt updatedAt (neuer gewinnt),
-   Läufe über die Laufnummer abgleichen (nicht die ID), gleiches Boot im gleichen Lauf mit Zeit
-   auf beiden Handys = Auswahl anzeigen, Nachmeldungen auf B möglich (Doppel-Hinweis bei
-   gleichem Namen). Voraussetzungen sind da: UUIDs, updatedAt, Löschen nur markiert, Ergebnis =
+   QR passen, sonst als Datei. Weitergeben/Zusammenführen gibt es seit v0.20 (siehe oben);
+   für live fehlt: Start-QR mit laufender Uhr, B wählt "ich stoppe Gruppe x", beim Zurückgeben
+   gleiches Boot im gleichen Lauf mit Zeit auf beiden Handys = Auswahl anzeigen (heute: neuerer
+   gewinnt), Doppel-Hinweis bei gleichem Namen nach Nachmeldungen. Voraussetzungen sind da: UUIDs, updatedAt, Löschen nur markiert, Ergebnis =
    gesegelte Zeit (v0.19). Verworfen: Start auf beiden Handys drücken (Reaktionszeit), nur
    Handyuhrzeit (Abweichung unbekannt), Bluetooth/WLAN live (zu aufwendig, bricht "ein Gerät
-   schreibt"). Offen: ob das Ergebnis immer auf A entsteht oder beide zusammenführen dürfen.
+   schreibt"). Entschieden: kein Haupt-Handy, jedes Handy darf von jedem übernehmen.
 3. **Urkunden Vereinsmeisterschaft**: je Mitglied eine Seite (Gäste keine),
    Knopf "Urkunden" in der Meisterschaft. Design: Entwurf "D · Maritim mit Jolle" (blaues
    Wellenband oben mit Logo + Vereinsname + "Vereinsmeisterschaft JJJJ", "URKUNDE" in Barlow
@@ -301,6 +318,8 @@ Aktueller Stand: **v0.19.2** (versionCode 25), Datenbank-Version **15**.
 - backup/Json.kt          - JSON lesen/schreiben ohne Bibliothek (rein, getestet)
 - backup/Backup.kt        - Sicherungsformat, DB_VERSION, Übersicht (rein, getestet)
 - backup/AndroidBackup.kt - Sicherung erstellen/teilen/speichern/einlesen (Room-Transaktion)
+- backup/Transfer.kt      - Weitergabe: Format, QR-Packen, Base45, Teile, Zusammenführen (rein, getestet)
+- backup/AndroidTransfer.kt - Weitergabe erstellen/teilen/lesen/übernehmen (Room-Transaktion)
 - backup/AutoBackup.kt    - Fingerabdruck, Aufräumen, Erinnerungszeitpunkt (rein, getestet)
 - backup/MailContent.kt   - Regatten/Betreff/Text der Mail-Sicherung (rein, getestet)
 - backup/AndroidAutoBackup.kt - Ordner-Sicherung, Mail, Wecker + Benachrichtigung (ReminderReceiver)
@@ -308,10 +327,10 @@ Aktueller Stand: **v0.19.2** (versionCode 25), Datenbank-Version **15**.
 - RegattaViewModel.kt     - alle Datenzugriffe
 - MainActivity.kt         - Navigation, Regattaliste (☰-Menü), Meldeliste, Melde-Dialog
 - RaceScreens.kt, StandingsScreen.kt, ChampionshipScreen.kt, BoatClassScreen.kt, MemberScreen.kt, BriefingScreens.kt,
-  SettingsScreen.kt, StaggerUi.kt, ExportMenu.kt, CrashLog.kt, Splash.kt, Theme.kt, BackupReminder.kt - Oberfläche
+  SettingsScreen.kt, StaggerUi.kt, TransferUi.kt, ExportMenu.kt, CrashLog.kt, Splash.kt, Theme.kt, BackupReminder.kt - Oberfläche
 - res/mipmap-*            - App-Symbol (Vorder-/Hintergrund, mipmap-anydpi-v26/ic_launcher.xml)
 - res/xml/file_paths.xml  - FileProvider für Export (cache/export/)
-- Tests: app/src/test/java/de/regatta/... (scoring, eval, timer, boats, briefing, export, backup, update) - 106 Tests
+- Tests: app/src/test/java/de/regatta/... (scoring, eval, timer, boats, briefing, export, backup, update) - 119 Tests
 
 ## Regeln für die Entwicklung
 - Neue Spalten/Tabellen immer mit Migration (Database.kt) und DB_VERSION +1 (backup/Backup.kt);

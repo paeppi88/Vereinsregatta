@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.20
+- Weitergeben zwischen Handys: eine Regatta (Meldeliste > ☰), die Mitgliederliste und die Bootsliste eines Jahres (jeweils „Weitergeben“). Per QR-Code oder als Datei über WhatsApp, Mail usw.
+- Empfangen über ☰ > Empfangen auf der Startseite: QR-Code scannen (bei mehreren Codes einfach draufhalten, die Reihenfolge ist egal) oder Datei wählen.
+- Es wird nichts ersetzt: Neues kommt dazu, bei gleichen Einträgen gilt der neuere Stand. Übernommene Regatten zählen automatisch zur Vereinsmeisterschaft.
+- Mitglieder und Bootsklassen werden über den Namen abgeglichen; Abweichungen nur auf Wunsch.
+- Neu: Kamera-Berechtigung (nur zum Scannen, Android fragt beim ersten Mal).
+
 ## 0.19.2
 - Die App braucht keine Erlaubnis mehr, andere Apps zu installieren. Deswegen hatte Google Play Protect Version 0.19.1 blockiert.
 - Updates lädt die App selbst herunter und legt sie in den Ordner Download. Von dort die Datei antippen und installieren.

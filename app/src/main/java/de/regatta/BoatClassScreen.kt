@@ -52,6 +52,8 @@ private data class PendingClassChange(val old: BoatClass?, val name: String, val
 fun BoatClassScreen(vm: RegattaViewModel, onBack: () -> Unit) {
     val current = LocalDate.now().year
     var year by rememberSaveable { mutableStateOf(current) }
+    var showSend by remember { mutableStateOf(false) }
+    val sendCtx = androidx.compose.ui.platform.LocalContext.current
     val storedYears by vm.boatClassYears.collectAsState(initial = emptyList())
     val years = remember(storedYears, current) { (storedYears + current + (current + 1)).distinct().sorted() }
     val classes by remember(year) { vm.boatClasses(year) }.collectAsState(initial = emptyList())
@@ -80,7 +82,8 @@ fun BoatClassScreen(vm: RegattaViewModel, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Bootsklassen & Yardstick") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } }
+                navigationIcon = { TextButton(onClick = onBack) { Text("Zurück") } },
+                actions = { TextButton(onClick = { showSend = true }) { Text("Weitergeben") } }
             )
         },
         floatingActionButton = {
@@ -166,6 +169,10 @@ fun BoatClassScreen(vm: RegattaViewModel, onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = { vm.deleteBoatClass(c); toDelete = null }) { Text("Löschen") } },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Abbrechen") } }
         )
+    }
+    if (showSend) {
+        val y = year
+        SendTransferFlow(load = { de.regatta.backup.TransferStore.classes(sendCtx, y) }, onClose = { showSend = false })
     }
 }
 

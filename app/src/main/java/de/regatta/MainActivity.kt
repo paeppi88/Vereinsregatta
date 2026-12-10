@@ -84,7 +84,7 @@ import de.regatta.data.Regatta
 import java.time.LocalDate
 import java.util.UUID
 
-const val APP_VERSION = "0.19.2"
+const val APP_VERSION = "0.20"
 
 class MainActivity : ComponentActivity() {
     /** Wird bei jedem Zurückkehren in die App erhöht (Prüfung der Mail-Erinnerung). */
@@ -142,6 +142,8 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
     var showBriefingTemplate by rememberSaveable { mutableStateOf(false) }
     var showBriefing by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showReceive by remember { mutableStateOf(false) }
+    var showSendRegatta by remember { mutableStateOf<String?>(null) }
     val regattas by vm.regattas.collectAsState(initial = emptyList())
     val selected = regattas.firstOrNull { it.id == selectedId }
     val currentRaceId = raceId
@@ -183,6 +185,7 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
                     onMembers = { showMembers = true },
                     onBriefingTemplate = { showBriefingTemplate = true },
                     onSettings = { showSettings = true },
+                    onReceive = { showReceive = true },
                     onAdd = { name, date, officer -> vm.addRegatta(name, date, officer) },
                     onEdit = { r, name, date, officer ->
                         vm.updateRegatta(r.copy(name = name, date = date, raceOfficer = officer))
@@ -233,7 +236,26 @@ fun RegattaApp(vm: RegattaViewModel = viewModel()) {
                     onSave = { vm.saveBoat(it) },
                     onDelete = { vm.deleteBoat(it.id) },
                     onStaggered = { vm.setStaggered(selected, it) },
+                    onShare = { showSendRegatta = selected.id },
                     onEarlier = { b, e -> vm.setBoatEarlier(b, e) }
+                )
+            }
+
+            // Weitergabe (v0.20): Regatta weitergeben, Empfangen
+            val appCtx = LocalContext.current
+            showSendRegatta?.let { id ->
+                SendTransferFlow(
+                    load = { de.regatta.backup.TransferStore.regatta(appCtx, id) },
+                    onClose = { showSendRegatta = null }
+                )
+            }
+            if (showReceive) {
+                ReceiveTransferFlow(
+                    onClose = { showReceive = false },
+                    onDone = { msg ->
+                        showReceive = false
+                        android.widget.Toast.makeText(appCtx, msg, android.widget.Toast.LENGTH_LONG).show()
+                    }
                 )
             }
         }
@@ -252,6 +274,7 @@ fun RegattaListScreen(
     onMembers: () -> Unit,
     onBriefingTemplate: () -> Unit,
     onSettings: () -> Unit,
+    onReceive: () -> Unit = {},
     onAdd: (String, String, String) -> Unit,
     onEdit: (Regatta, String, String, String) -> Unit,
     onDelete: (Regatta) -> Unit
@@ -297,6 +320,10 @@ fun RegattaListScreen(
                     Box {
                         TextButton(onClick = { menuOpen = true }) { Text("☰", fontSize = 24.sp) }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Empfangen (QR-Code / Datei)") },
+                                onClick = { menuOpen = false; onReceive() }
+                            )
                             DropdownMenuItem(
                                 text = { Text("Mitglieder") },
                                 onClick = { menuOpen = false; onMembers() }
@@ -522,6 +549,7 @@ fun BoatListScreen(
     onSave: (Boat) -> Unit,
     onDelete: (Boat) -> Unit,
     onStaggered: (Boolean) -> Unit = {},
+    onShare: () -> Unit = {},
     onEarlier: (Boat, Int) -> Unit = { _, _ -> }
 ) {
     var editing by remember { mutableStateOf<Boat?>(null) }
@@ -548,6 +576,10 @@ fun BoatListScreen(
                             DropdownMenuItem(
                                 text = { Text((if (staggered) "✓ " else "") + "Versetzter Start (Startgruppen)") },
                                 onClick = { menuOpen = false; onStaggered(!staggered) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Regatta weitergeben (QR-Code / Datei)") },
+                                onClick = { menuOpen = false; onShare() }
                             )
                         }
                     }

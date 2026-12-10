@@ -8,6 +8,28 @@ object Json {
 
     fun write(value: Any?): String = StringBuilder().also { write(value, it, 0) }.toString()
 
+    /** Ohne Leerzeichen und Zeilenumbrüche (für QR-Codes). */
+    fun writeCompact(value: Any?): String = StringBuilder().also { compact(value, it) }.toString()
+
+    private fun compact(v: Any?, sb: StringBuilder) {
+        when (v) {
+            is Map<*, *> -> {
+                sb.append('{')
+                v.entries.forEachIndexed { i, (k, x) ->
+                    if (i > 0) sb.append(',')
+                    str(k.toString(), sb); sb.append(':'); compact(x, sb)
+                }
+                sb.append('}')
+            }
+            is List<*> -> {
+                sb.append('[')
+                v.forEachIndexed { i, x -> if (i > 0) sb.append(','); compact(x, sb) }
+                sb.append(']')
+            }
+            else -> write(v, sb, 0)
+        }
+    }
+
     private fun write(v: Any?, sb: StringBuilder, indent: Int) {
         when (v) {
             null -> sb.append("null")
