@@ -301,11 +301,7 @@ private fun UpdateCard() {
         }
     }
     found?.let { u ->
-        de.regatta.update.UpdateDialog(
-            u,
-            onDownload = { found = null; de.regatta.update.openDownload(ctx) },
-            onLater = { found = null }
-        )
+        de.regatta.update.UpdateDialog(u, onClose = { found = null })
     }
     if (showChangelog) {
         de.regatta.update.ChangelogDialog(

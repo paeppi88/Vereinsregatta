@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose, Material 3, Room) zur Auswertung der Vereinsregatta
 und der Vereinsmeisterschaft. Offline-first, ein Gerät (Zeitnahme-Handy) schreibt.
-Aktueller Stand: **v0.19** (versionCode 23), Datenbank-Version **15**.
+Aktueller Stand: **v0.19.1** (versionCode 24), Datenbank-Version **15**.
 
 ## Für einen neuen Chat
 1. Code liegt auf GitHub: `paeppi88/vereinsregatta` (Repository an den Chat anhängen lassen).
@@ -184,6 +184,11 @@ Aktueller Stand: **v0.19** (versionCode 23), Datenbank-Version **15**.
 - v0.16: Boot-Dialog im Lauf nur noch DNF/DNS/DSQ/RET; Mail mit Ergebnis-PDF des Tages;
   App-Symbol im PDF ohne Vereinslogo; PDF-Format wählbar; Spaltenbreiten nach Inhalt.
   **Noch nicht auf dem Handy getestet.**
+- v0.19.1: Update-Download in der App (update/UpdateUi.kt: eigener HTTP-Download nach
+  cache/update/, Weiterleitungen selbst verfolgt, Installation über FileProvider +
+  REQUEST_INSTALL_PACKAGES, beim ersten Mal Android-Erlaubnis "Unbekannte Apps installieren").
+  Grund: Auf dem Xiaomi blieb der Browser-Download auf "Pause" stehen. Notweg "Im Browser" bleibt.
+  v0.19 selbst muss noch einmal von Hand über die Release-Seite installiert werden.
 - v0.19: Versetzter Start (Startgruppen im 5-Minuten-Takt, gemeinsame Wertung). DB 15
   (Regatta.staggeredStart, Boat.startEarlier, Race.startGroups, Race.startCount).
   **Noch nicht auf dem Handy getestet.**
