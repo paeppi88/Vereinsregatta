@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose, Material 3, Room) zur Auswertung der Vereinsregatta
 und der Vereinsmeisterschaft. Offline-first, ein Gerät (Zeitnahme-Handy) schreibt.
-Aktueller Stand: **v0.19.1** (versionCode 24), Datenbank-Version **15**.
+Aktueller Stand: **v0.19.2** (versionCode 25), Datenbank-Version **15**.
 
 ## Für einen neuen Chat
 1. Code liegt auf GitHub: `paeppi88/vereinsregatta` (Repository an den Chat anhängen lassen).
@@ -184,7 +184,13 @@ Aktueller Stand: **v0.19.1** (versionCode 24), Datenbank-Version **15**.
 - v0.16: Boot-Dialog im Lauf nur noch DNF/DNS/DSQ/RET; Mail mit Ergebnis-PDF des Tages;
   App-Symbol im PDF ohne Vereinslogo; PDF-Format wählbar; Spaltenbreiten nach Inhalt.
   **Noch nicht auf dem Handy getestet.**
-- v0.19.1: Update-Download in der App (update/UpdateUi.kt: eigener HTTP-Download nach
+- v0.19.2: REQUEST_INSTALL_PACKAGES wieder entfernt: Google Play Protect hat v0.19.1 deswegen als
+  "Schädliche App" blockiert (App aus Fremdquelle + Installationsrecht = Malware-Muster).
+  **Nie wieder diese Berechtigung (oder andere sensible wie SMS, Bedienungshilfen) einbauen.**
+  Update jetzt: Download in der App, Ablage per MediaStore im öffentlichen Ordner Download
+  (ab Android 10, ohne Berechtigung), danach öffnet sich die Downloads-Ansicht; Installieren
+  macht der Nutzer mit der Dateien-App. Notweg "Im Browser" bleibt.
+- v0.19.1 (zurückgezogen): Update-Download in der App (update/UpdateUi.kt: eigener HTTP-Download nach
   cache/update/, Weiterleitungen selbst verfolgt, Installation über FileProvider +
   REQUEST_INSTALL_PACKAGES, beim ersten Mal Android-Erlaubnis "Unbekannte Apps installieren").
   Grund: Auf dem Xiaomi blieb der Browser-Download auf "Pause" stehen. Notweg "Im Browser" bleibt.
